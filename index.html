@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Case Simulator — Standoff 2 / CS2 × Family Guy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: radial-gradient(circle at top, #171f38 0%, #0b0f1c 52%, #060811 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background 0.35s ease;
+        }
+        body[data-bg="frost"] { background: radial-gradient(circle at top, #0c4a6e 0%, #082f49 52%, #020617 100%); }
+        body[data-bg="crimson"] { background: radial-gradient(circle at top, #4c0519 0%, #1f0a14 52%, #09050a 100%); }
+        body[data-bg="gold"] { background: radial-gradient(circle at top, #451a03 0%, #1c140a 52%, #090704 100%); }
+        .bg-panel { background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(12px); }
+        .xmas-glow { box-shadow: 0 0 28px rgba(56, 189, 248, 0.28), 0 0 18px rgba(244, 63, 94, 0.18); }
+        .gift-glow { box-shadow: 0 0 30px rgba(250, 204, 21, 0.26), 0 0 20px rgba(16, 185, 129, 0.18); }
+        .limits-glow { box-shadow: 0 0 30px rgba(236, 72, 153, 0.28), 0 0 20px rgba(56, 189, 248, 0.22); }
+        .fg-glow { box-shadow: 0 0 32px rgba(59, 130, 246, 0.38), 0 0 18px rgba(250, 204, 21, 0.22); }
+
+        .npc-arena {
+            position: relative; width: 100%; height: 300px; border-radius: 22px; overflow: hidden;
+            background: radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.16), transparent 60%), repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.06) 0 1px, transparent 1px 44px), linear-gradient(180deg, #091122 0%, #0f172a 70%, #1e293b 100%);
+            border: 2px solid rgba(56, 189, 248, 0.35); cursor: crosshair; user-select: none;
+        }
+        .npc-target {
+            position: absolute; width: 62px; height: 62px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #f43f5e, #fb7185); border: 2px solid #ffe4e6; box-shadow: 0 0 18px rgba(244, 63, 94, 0.65);
+            transform: translate(-50%, -50%); transition: transform 0.08s ease; cursor: crosshair;
+        }
+        .npc-target.boss { background: linear-gradient(135deg, #f59e0b, #fde047); border-color: #fef9c3; box-shadow: 0 0 22px rgba(250, 204, 21, 0.8); width: 54px; height: 54px; }
+        .npc-target:active { transform: translate(-50%, -50%) scale(0.84); }
+
+        .roulette-viewport { position: relative; width: 100%; height: 148px; overflow: hidden; border-radius: 20px; background: linear-gradient(180deg, #070b14 0%, #0f172a 50%, #070b14 100%); border: 2px solid rgba(56, 189, 248, 0.35); box-shadow: inset 0 0 32px rgba(0, 0, 0, 0.85); }
+        .roulette-viewport::before, .roulette-viewport::after { content: ''; position: absolute; top: 0; bottom: 0; width: 64px; z-index: 12; pointer-events: none; }
+        .roulette-viewport::before { left: 0; background: linear-gradient(90deg, #070b14 0%, transparent 100%); }
+        .roulette-viewport::after { right: 0; background: linear-gradient(270deg, #070b14 0%, transparent 100%); }
+        .roulette-marker { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; transform: translateX(-50%); background: linear-gradient(180deg, #fde047, #f97316, #fde047); box-shadow: 0 0 14px rgba(250, 204, 21, 0.95); z-index: 20; pointer-events: none; }
+        .roulette-track { display: flex; align-items: center; gap: 10px; height: 100%; padding: 10px; will-change: transform; }
+        .roulette-item { flex: 0 0 144px; height: 124px; }
+
+        .upg-wheel-wrap { position: relative; width: 176px; height: 176px; margin: 0 auto; display: flex; align-items: center; justify-content: center; }
+        .upg-wheel-ring { width: 100%; height: 100%; border-radius: 9999px; background: conic-gradient(#10b981 0deg 0deg, #ef4444 0deg 360deg); box-shadow: 0 0 28px rgba(16, 185, 129, 0.2), inset 0 0 24px rgba(0, 0, 0, 0.65); transition: background 0.25s ease; position: relative; }
+        .upg-wheel-ring::after { content: ''; position: absolute; inset: 16px; border-radius: 9999px; background: radial-gradient(circle, #0f172a 55%, #060b16 100%); border: 2px solid rgba(148, 163, 184, 0.25); }
+        .upg-wheel-pointer-pivot { position: absolute; inset: 0; z-index: 10; pointer-events: none; transform: rotate(0deg); will-change: transform; }
+        .upg-wheel-needle { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 22px solid #fde047; filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.95)); }
+        .upg-wheel-center { position: relative; z-index: 12; text-align: center; pointer-events: none; }
+
+        .token-frost-overlay { background: radial-gradient(circle at center, rgba(14, 165, 233, 0.28) 0%, rgba(7, 15, 32, 0.97) 58%, rgba(2, 6, 23, 0.99) 100%); }
+        .ice-cube { background: linear-gradient(135deg, rgba(224, 242, 254, 0.85) 0%, rgba(56, 189, 248, 0.55) 45%, rgba(2, 132, 199, 0.68) 100%); border: 3px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 45px rgba(56, 189, 248, 0.72), inset 0 0 28px rgba(255, 255, 255, 0.78); backdrop-filter: blur(4px); border-radius: 28px; }
+        .ice-phase-drop { animation: iceDropIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        @keyframes iceDropIn { 0% { transform: scale(0.35) translateY(-90px) rotate(-12deg); opacity: 0; } 65% { transform: scale(1.08) translateY(6px) rotate(3deg); opacity: 1; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+        .ice-phase-shake { animation: iceHardShake 0.14s linear infinite; }
+        @keyframes iceHardShake { 0% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(-4px, 2px) rotate(-2deg); } 50% { transform: translate(4px, -2px) rotate(2deg); } 75% { transform: translate(-3px, -3px) rotate(-1.5deg); } 100% { transform: translate(3px, 2px) rotate(1.5deg); } }
+        .ice-vapor-ring { position: absolute; width: 190px; height: 190px; border-radius: 9999px; border: 3px solid rgba(186, 230, 253, 0.85); opacity: 0; pointer-events: none; }
+        .ice-crack-svg { opacity: 0; transition: opacity 0.45s ease; }
+        .ice-crack-svg.visible { opacity: 1; filter: drop-shadow(0 0 6px #ffffff); }
+        .flash-burst { animation: flashPop 0.55s ease-out forwards; }
+        @keyframes flashPop { 0% { opacity: 0; transform: scale(0.4); } 25% { opacity: 0.95; transform: scale(1.5); } 100% { opacity: 0; transform: scale(2.4); } }
+        @keyframes tokenPulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.8)); } 50% { transform: scale(1.09); filter: drop-shadow(0 0 42px rgba(186, 230, 253, 1)); } }
+        .token-revealed { animation: tokenPulse 1.6s ease-in-out infinite; }
+        .neon-rob-text { text-shadow: 0 0 14px rgba(34, 211, 238, 0.95), 0 0 32px rgba(56, 189, 248, 0.75); animation: robTextPulse 1.2s ease-in-out infinite alternate; }
+        @keyframes robTextPulse { from { transform: scale(0.98); } to { transform: scale(1.04); } }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="pb-16" data-bg="default">
+
+    <div id="js-error-banner" class="hidden fixed top-2 left-2 right-2 z-[100] bg-rose-950/95 border border-rose-400 text-rose-100 rounded-2xl p-3 text-xs font-mono shadow-2xl">
+        <div class="flex items-start justify-between gap-2">
+            <div><div class="font-black text-rose-300 uppercase mb-0.5">JS Error Catcher</div><div id="js-error-text"></div></div>
+            <button type="button" onclick="document.getElementById('js-error-banner').classList.add('hidden')" class="px-2 py-0.5 rounded bg-rose-800 text-white font-bold">✕</button>
+        </div>
+    </div>
+
+    <header class="sticky top-0 z-40 bg-panel border-b border-slate-800/80">
+        <div class="max-w-6xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchTab('cases')">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
+                    <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                </div>
+                <div>
+                    <div class="text-sm sm:text-base font-black tracking-wide leading-none text-white">CASE <span class="text-sky-400">DROP</span> <span class="text-[10px] text-amber-300 align-middle">× FAMILY GUY</span></div>
+                    <div class="text-[10px] font-semibold text-slate-400 tracking-widest uppercase">Standoff 2 • CS2</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span id="premium-header-badge" class="hidden px-2.5 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/70 text-emerald-200 text-[10px] font-black uppercase tracking-wider">👑 PREMIUM АКТИВЕН</span>
+                <button id="sound-toggle-btn" type="button" onclick="toggleSound()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-200 text-[11px] font-bold transition active:scale-95">🔊 Звук</button>
+                <button id="promo-btn" type="button" onclick="openPromoModal()" class="px-2.5 py-1.5 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/50 text-violet-200 text-[11px] font-bold transition active:scale-95">🎟️ Промокод</button>
+                <div class="flex items-center gap-1.5 bg-slate-900/90 border border-cyan-400/40 rounded-xl px-2.5 py-1.5" title="1 билет за открытие кейса от 100 G. 20 билетов = кейс до 1000 G">
+                    <span class="text-cyan-300 font-black text-xs sm:text-sm">🎟️</span>
+                    <span id="tickets-display" class="font-extrabold text-xs sm:text-sm text-cyan-200">0</span>
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-900/90 border border-amber-500/40 rounded-xl px-3 py-1.5">
+                    <span class="text-amber-400 font-black text-xs sm:text-sm">G</span>
+                    <span id="balance-display" class="font-extrabold text-xs sm:text-sm text-white">0 G</span>
+                </div>
+                <button type="button" onclick="openDepositModal()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition active:scale-95">+ Пополнить</button>
+            </div>
+        </div>
+
+        <nav class="max-w-6xl mx-auto px-3 sm:px-5 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <button type="button" data-tab="cases" onclick="switchTab('cases')" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-sky-500 text-slate-950 shadow-md shrink-0">Кейсы</button>
+            <button type="button" data-tab="inventory" onclick="switchTab('inventory')" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-800/80 text-slate-300 hover:bg-slate-700 shrink-0 flex items-center gap-1.5">Инвентарь <span id="inv-count" class="px-1.5 py-0.5 rounded-md bg-slate-950/70 text-[10px] text-sky-300">0</span></button>
+            <button type="button" data-tab="market" onclick="switchTab('market')" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-800/80 text-slate-300 hover:bg-slate-700 shrink-0">Рынок</button>
+            <button type="button" data-tab="minigame" onclick="switchTab('minigame')" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-800/80 text-slate-300 hover:bg-slate-700 shrink-0">⚔️ Мини-игра</button>
+            <button type="button" data-tab="profile" onclick="switchTab('profile')" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-800/80 text-slate-300 hover:bg-slate-700 shrink-0">👤 Профиль</button>
+        </nav>
+    </header>
+
+    <div id="token-banner" class="hidden max-w-6xl mx-auto px-3 sm:px-5 pt-3">
+        <div class="rounded-2xl bg-gradient-to-r from-cyan-900/90 via-sky-900/90 to-indigo-900/90 border border-cyan-400/60 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-lg shadow-cyan-500/15">
+            <div class="flex items-center gap-2.5"><span class="text-xl">🧊</span><div><div id="token-banner-title" class="text-xs sm:text-sm font-black text-cyan-200 uppercase tracking-wide">Жетон активен: 1 бесплатный скин на рынке + бесплатные кейсы</div><div class="text-[11px] text-sky-200/80">Жетон действует 10 минут, после таймера пропадёт</div></div></div>
+            <div class="flex items-center gap-2 bg-slate-950/70 border border-cyan-400/40 rounded-xl px-3 py-1.5"><span class="text-[10px] uppercase text-cyan-300 font-bold">Осталось:</span><span id="token-timer" class="font-mono font-black text-sm text-white">10:00</span></div>
+        </div>
+    </div>
+
+    <main class="max-w-6xl mx-auto px-3 sm:px-5 pt-5 space-y-6">
+        <section id="tab-cases" class="space-y-4">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-black text-white">Кейсы</h1>
+                <p class="text-xs sm:text-sm text-slate-400">За кейсы от <span class="text-cyan-300 font-bold">100 G</span> даётся <span class="text-cyan-300 font-bold">1 билет</span> (x10 = 10). За <span class="text-amber-300 font-bold">20 билетов</span> можно открыть любой кейс до <span class="text-amber-300 font-bold">1000 G</span>. Премиум даёт скидку 40% на кейсы и 12% на покупку скинов.</p>
+            </div>
+            <div id="casesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <section id="tab-case-open" class="hidden space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onclick="switchTab('cases')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold text-slate-200 transition">← Назад к кейсам</button>
+                <div id="current-case-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-sky-500/15 text-sky-300 border border-sky-400/30"></div>
+            </div>
+            <div class="bg-panel border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-5 shadow-2xl">
+                <div class="text-center space-y-1">
+                    <h2 id="open-case-title" class="text-xl sm:text-2xl font-black text-white"></h2>
+                    <p id="open-case-desc" class="text-xs sm:text-sm text-slate-400"></p>
+                    <div id="open-case-lock-banner" class="hidden max-w-lg mx-auto mt-2 rounded-2xl bg-amber-500/15 border border-amber-400/60 px-4 py-2.5 text-xs font-bold text-amber-200"></div>
+                    <div id="open-case-promo" class="max-w-md mx-auto"></div>
+                </div>
+                <div class="roulette-viewport"><div class="roulette-marker"></div><div id="roulette-track" class="roulette-track"></div></div>
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 flex-wrap">
+                    <button id="spin-btn" type="button" onclick="startSpin()" class="w-full sm:w-auto min-w-[210px] px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:brightness-110 text-slate-950 font-black text-sm sm:text-base shadow-xl transition active:scale-95">Открыть кейс • <span id="open-case-price">1 G</span></button>
+                    <button id="spin-x10-btn" type="button" onclick="startSpinX10()" class="w-full sm:w-auto min-w-[210px] px-6 py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 hover:brightness-110 text-slate-950 font-black text-sm sm:text-base shadow-xl transition active:scale-95">Открыть x10 • <span id="open-case-price-x10">10 G</span></button>
+                    <button id="spin-ticket-btn" type="button" onclick="startSpinWithTicket()" class="hidden w-full sm:w-auto min-w-[200px] px-6 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-400 via-violet-500 to-cyan-400 hover:brightness-110 text-slate-950 font-black text-sm sm:text-base shadow-xl transition active:scale-95">🎟️ За 20 билетов</button>
+                </div>
+            </div>
+            <div class="space-y-3"><h3 class="text-base sm:text-lg font-extrabold text-white">Содержимое и шансы</h3><div id="case-contents-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div></div>
+        </section>
+
+        <section id="tab-inventory" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div><h2 class="text-xl sm:text-2xl font-black text-white">Инвентарь</h2><p class="text-xs sm:text-sm text-slate-400">Продавайте скины за G или выводите через Telegram @llizly.</p></div>
+                <button type="button" onclick="sellAllItems()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs sm:text-sm font-extrabold transition">Продать всё</button>
+            </div>
+            <div id="inventory-empty" class="hidden bg-panel border border-slate-800 rounded-3xl p-10 text-center text-slate-400 text-sm">Инвентарь пуст. Откройте кейс или загляните на рынок!</div>
+            <div id="inventory-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+        </section>
+
+        <section id="tab-market" class="hidden space-y-4">
+            <div><h2 class="text-xl sm:text-2xl font-black text-white">Рынок</h2><p id="market-subtitle" class="text-xs sm:text-sm text-slate-400">Покупайте скины за G. По жетону можно забрать только 1 бесплатный скин.</p></div>
+            <div id="market-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+        </section>
+
+        <section id="tab-minigame" class="hidden space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div><h2 class="text-xl sm:text-2xl font-black text-white">⚔️ Мини-игра</h2><p class="text-xs sm:text-sm text-slate-400">Дуэль против бота, апгрейд скина или тир по NPC с наградой 1–4 G.</p></div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button id="mode-duel-btn" type="button" onclick="switchMinigameMode('duel')" class="px-4 py-2 rounded-xl text-xs font-black bg-amber-400 text-slate-950 transition">Дуэль скинов</button>
+                    <button id="mode-upgrade-btn" type="button" onclick="switchMinigameMode('upgrade')" class="px-4 py-2 rounded-xl text-xs font-black bg-slate-800 text-slate-300 hover:bg-slate-700 transition">⬆️ Апгрейд</button>
+                    <button id="mode-shooter-btn" type="button" onclick="switchMinigameMode('shooter')" class="px-4 py-2 rounded-xl text-xs font-black bg-slate-800 text-slate-300 hover:bg-slate-700 transition">🎯 Тир по NPC</button>
+                </div>
+            </div>
+
+            <div id="minigame-duel-panel" class="bg-panel border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-5 shadow-2xl">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                    <div class="rounded-2xl bg-slate-950/80 border border-sky-500/40 p-4 text-center space-y-2"><div class="text-[10px] font-black uppercase tracking-widest text-sky-300">Ваш скин</div><div id="duel-player-icon" class="h-20 flex items-center justify-center text-xs text-slate-500">Не выбран</div><div id="duel-player-name" class="text-sm font-black text-white">Выберите ниже</div><div id="duel-player-price" class="text-xs font-bold text-amber-400">0 G</div></div>
+                    <div class="text-center space-y-2"><div class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-black">VS</div><div class="text-xs text-slate-400">Шанс победы: <span id="duel-win-chance" class="text-emerald-400 font-black">50%</span></div><button id="duel-fight-btn" type="button" onclick="playSkinDuel()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-black text-sm shadow-lg transition active:scale-95">Начать дуэль</button><div id="duel-result-text" class="text-xs font-bold text-cyan-300 min-h-[20px]"></div></div>
+                    <div class="rounded-2xl bg-slate-950/80 border border-rose-500/40 p-4 text-center space-y-2"><div class="text-[10px] font-black uppercase tracking-widest text-rose-300">Скин бота</div><div id="duel-bot-icon" class="h-20 flex items-center justify-center text-xs text-slate-500">Ожидает ставки</div><div id="duel-bot-name" class="text-sm font-black text-white">—</div><div id="duel-bot-price" class="text-xs font-bold text-amber-400">0 G</div></div>
+                </div>
+                <div class="space-y-2"><div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Скины в инвентаре для дуэли</div><div id="duel-empty" class="hidden rounded-2xl border border-slate-800 bg-slate-950/50 p-6 text-center text-xs text-slate-400">В инвентаре нет скинов для дуэли.</div><div id="duel-inventory-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5"></div></div>
+            </div>
+
+            <div id="minigame-upgrade-panel" class="hidden bg-panel border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-5 shadow-2xl">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+                    <div class="rounded-2xl bg-slate-950/80 border border-sky-500/40 p-4 text-center space-y-2"><div class="text-[10px] font-black uppercase tracking-widest text-sky-300">Исходный скин</div><div id="upg-from-icon" class="h-20 flex items-center justify-center text-xs text-slate-500">Не выбран</div><div id="upg-from-name" class="text-sm font-black text-white">Выберите ниже</div><div id="upg-from-price" class="text-xs font-bold text-amber-400">0 G</div></div>
+                    <div class="text-center space-y-3"><div class="upg-wheel-wrap"><div id="upg-wheel-ring" class="upg-wheel-ring"></div><div id="upg-wheel-pointer" class="upg-wheel-pointer-pivot"><div class="upg-wheel-needle"></div></div><div class="upg-wheel-center"><div class="text-[9px] font-black uppercase tracking-widest text-slate-400">Шанс</div><div id="upg-chance" class="text-xl font-black text-cyan-300">0%</div></div></div><button id="upg-run-btn" type="button" onclick="runSkinUpgrade()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 text-slate-950 font-black text-sm shadow-lg transition active:scale-95">Улучшить скин</button><div id="upg-result-text" class="text-xs font-bold text-cyan-300 min-h-[20px]"></div></div>
+                    <div class="rounded-2xl bg-slate-950/80 border border-emerald-500/40 p-4 text-center space-y-2"><div class="text-[10px] font-black uppercase tracking-widest text-emerald-300">Цель апгрейда</div><div id="upg-to-icon" class="h-20 flex items-center justify-center text-xs text-slate-500">Выберите цель</div><div id="upg-to-name" class="text-sm font-black text-white">—</div><div id="upg-to-price" class="text-xs font-bold text-amber-400">0 G</div></div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="space-y-2"><div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">1. Ваш скин из инвентаря</div><div id="upg-empty" class="hidden rounded-2xl border border-slate-800 bg-slate-950/50 p-6 text-center text-xs text-slate-400">Нет скинов для апгрейда.</div><div id="upg-inventory-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div></div>
+                    <div class="space-y-2"><div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">2. Желаемый скин</div><div id="upg-targets-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div></div>
+                </div>
+            </div>
+
+            <div id="minigame-shooter-panel" class="hidden bg-panel border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4 shadow-2xl">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div><h3 class="text-base sm:text-lg font-black text-white">🎯 Тир по NPC</h3><p class="text-xs text-slate-400">Сбейте минимум <span class="text-emerald-300 font-bold">6 NPC</span> за 12 секунд — за победу получите <span class="text-amber-300 font-bold">1–4 G</span>.</p></div>
+                    <div class="flex items-center gap-2">
+                        <div class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-black text-cyan-300">Попаданий: <span id="npc-hits">0</span></div>
+                        <div class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-black text-amber-300">Время: <span id="npc-time">12.0s</span></div>
+                        <button id="npc-start-btn" type="button" onclick="startNpcShooterRound()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400 text-slate-950 font-black text-xs shadow-lg transition active:scale-95">Старт раунда</button>
+                    </div>
+                </div>
+                <div id="npc-arena" class="npc-arena"><div id="npc-arena-placeholder" class="h-full flex items-center justify-center text-xs sm:text-sm font-bold text-slate-400 px-4 text-center">Нажмите «Старт раунда» и стреляйте по появляющимся NPC-мишеням!</div></div>
+                <div id="npc-shooter-result" class="text-center text-xs sm:text-sm font-black text-emerald-300 min-h-[22px]"></div>
+            </div>
+        </section>
+
+        <section id="tab-profile" class="hidden space-y-5">
+            <div class="bg-panel border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl grid grid-cols-1 lg:grid-cols-3 gap-5 items-center">
+                <div class="flex items-center gap-4">
+                    <div class="relative shrink-0">
+                        <div id="profile-avatar-box" class="w-20 h-20 rounded-2xl bg-slate-950 border-2 border-sky-400/60 overflow-hidden flex items-center justify-center shadow-lg"></div>
+                        <span id="profile-avatar-premium-badge" class="hidden absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 text-[9px] font-black uppercase tracking-wider shadow-md whitespace-nowrap">👑 VIP</span>
+                    </div>
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                        <div class="flex items-center gap-2 flex-wrap"><span class="text-[10px] font-black uppercase tracking-widest text-sky-300">Игрок</span><span id="profile-owned-premium-pill" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/70 text-emerald-200 text-[10px] font-black uppercase tracking-wider">👑 ПРЕМИУМ АКТИВЕН</span></div>
+                        <input id="profile-nickname-input" type="text" maxlength="20" placeholder="Ваш никнейм" onchange="updateNickname(this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-400 outline-none text-sm font-black text-white">
+                        <div id="profile-premium-status" class="text-[11px] font-bold text-slate-400">Подписка не активна</div>
+                    </div>
+                </div>
+                <div class="rounded-2xl bg-slate-950/75 border border-slate-800 p-3.5 flex items-center gap-3">
+                    <div id="profile-equipped-agent-svg" class="w-20 h-24 rounded-xl bg-slate-900 border border-slate-700 p-1 shrink-0 flex items-center justify-center"></div>
+                    <div class="min-w-0"><div class="text-[10px] font-black uppercase tracking-widest text-amber-300">Экипированный агент</div><div id="profile-equipped-agent-name" class="text-sm font-black text-white truncate">Ghost Ops</div><div id="profile-equipped-agent-role" class="text-[11px] text-slate-400 truncate">Базовый оперативник</div></div>
+                </div>
+                <div class="rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-950 to-violet-500/15 border border-amber-400/50 p-3.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2"><span class="text-xs font-black text-amber-300 uppercase">👑 Подписка Премиум</span><span id="premium-timer-label" class="font-mono text-xs font-black text-slate-400">Не активна</span></div>
+                    <div class="text-[11px] text-slate-300 leading-snug">• Скидка <b class="text-emerald-300">40%</b> на кейсы<br>• Скидка <b class="text-cyan-300">12%</b> на покупку скинов<br>• Изменение фона приложения</div>
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button" onclick="buyPremium('week')" class="py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] transition active:scale-95">Неделя • 1 000 G</button>
+                        <button type="button" onclick="buyPremium('month')" class="py-2 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-400 hover:brightness-110 text-slate-950 font-black text-[11px] transition active:scale-95">Месяц • 10 000 G</button>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-panel border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-3 shadow-2xl">
+                <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-base sm:text-lg font-black text-white">Аватарка профиля</h3><p class="text-xs text-slate-400">Выберите готовый аватар или загрузите свою картинку.</p></div><label class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs cursor-pointer transition active:scale-95">📁 Загрузить фото<input id="avatar-file-input" type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)"></label></div>
+                <div id="avatar-presets-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5"></div>
+            </div>
+            <div class="bg-panel border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-3 shadow-2xl"><div><h3 class="text-base sm:text-lg font-black text-white">Агент и скины агента (модельки Family Guy)</h3><p class="text-xs text-slate-400">Покупайте и надевайте скины агента. На них действует скидка Премиум 12%.</p></div><div id="agents-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div></div>
+            <div class="bg-panel border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-3 shadow-2xl"><div><h3 class="text-base sm:text-lg font-black text-white">Фон приложения</h3><p class="text-xs text-slate-400">Базовый фон доступен всем, цветные темы открывает подписка Премиум.</p></div><div id="backgrounds-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div></div>
+        </section>
+    </main>
+
+    <div id="promo-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-violet-400/50 rounded-3xl p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-black text-white">Активация промокода</h3><button type="button" onclick="closeModal('promo-modal')" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button></div>
+            <p class="text-xs text-slate-300 leading-relaxed"><span class="text-amber-400 font-black">PEPERONITA1488</span> даёт <span class="text-amber-400 font-black">10 G</span>, <span class="text-amber-400 font-black">50-2=0</span> даёт <span class="text-amber-400 font-black">4 G</span>.</p>
+            <input id="promo-input" type="text" autocomplete="off" placeholder="Введите промокод..." class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 focus:border-violet-400 outline-none text-sm font-bold text-white uppercase tracking-wider" onkeydown="if(event.key==='Enter')redeemPromoCode()">
+            <button type="button" onclick="redeemPromoCode()" class="w-full py-3 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white font-black text-xs sm:text-sm shadow-lg transition active:scale-95">Активировать промокод</button>
+            <div id="promo-status" class="text-xs font-semibold text-center min-h-[18px] text-slate-400"></div>
+            <div class="text-[11px] text-slate-500 text-center">Активировано на устройстве: <span id="promo-used-count" class="text-slate-300 font-bold">0</span> / 102</div>
+        </div>
+    </div>
+
+    <div id="x10-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <div class="w-full max-w-3xl bg-slate-900 border border-sky-400/40 rounded-3xl p-4 sm:p-6 space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between gap-2"><div><div class="text-[10px] font-black uppercase tracking-widest text-cyan-300">Серия открытий</div><h3 id="x10-title" class="text-lg sm:text-xl font-black text-white">Дроп x10</h3></div><button type="button" onclick="keepX10Items()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button></div>
+            <div id="x10-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 overflow-y-auto pr-1"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="sellX10Items()" class="py-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-black text-xs sm:text-sm transition active:scale-95">Продать всё (<span id="x10-sell-sum">0 G</span>)</button>
+                <button type="button" onclick="keepX10Items()" class="py-3 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-xs sm:text-sm transition active:scale-95">Забрать в инвентарь</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="drop-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-5 text-center shadow-2xl">
+            <div id="drop-rarity-label" class="text-xs font-black uppercase tracking-widest"></div>
+            <h3 id="drop-item-name" class="text-lg font-black text-white mt-1"></h3>
+            <div id="drop-icon-box" class="w-60 h-36 mx-auto rounded-2xl bg-slate-950 border border-slate-700 flex items-center justify-center p-3 my-4"></div>
+            <div id="drop-price-label" class="text-base font-black text-amber-400 mb-4"></div>
+            <div id="drop-actions-normal" class="space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="keepDroppedItem()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition active:scale-95">В инвентарь</button>
+                    <button type="button" onclick="sellDroppedItem()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-black text-xs transition active:scale-95">Продать</button>
+                </div>
+                <button type="button" onclick="openWithdrawFromDrop()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs transition active:scale-95">Вывести скин (@llizly)</button>
+            </div>
+            <button id="drop-close-empty-btn" type="button" onclick="closeEmptyDropModal()" class="hidden w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-xs transition active:scale-95">Закрыть</button>
+        </div>
+    </div>
+
+    <div id="token-modal" class="hidden fixed inset-0 z-[60] token-frost-overlay backdrop-blur-md flex items-center justify-center p-4 overflow-hidden">
+        <div id="token-flash" class="hidden absolute w-72 h-72 rounded-full bg-white/90 pointer-events-none blur-xl"></div>
+        <div class="relative z-10 w-full max-w-md text-center space-y-5">
+            <div class="relative w-64 h-64 mx-auto flex items-center justify-center">
+                <div id="vapor-ring-1" class="ice-vapor-ring"></div>
+                <div id="vapor-ring-2" class="ice-vapor-ring" style="animation-delay: 0.45s;"></div>
+                <div id="token-modal-svg" class="w-52 h-52 flex items-center justify-center transition-all duration-500 scale-90 opacity-60"></div>
+                <div id="ice-shell" class="absolute inset-4 ice-cube flex items-center justify-center overflow-hidden">
+                    <svg id="ice-cracks" class="ice-crack-svg absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 200 200" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"><path d="M100 100 L68 52 L42 36 M100 100 L142 62 L176 44 M100 100 L138 134 L172 162 M100 100 L58 138 L24 166"/></svg>
+                </div>
+            </div>
+            <div id="token-reveal-text" class="opacity-0 translate-y-4 transition-all duration-500 space-y-2.5">
+                <div class="inline-block px-3.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-300/60 text-cyan-200 text-xs font-black uppercase tracking-widest">ЛЕГЕНДАРНЫЙ ДРОП • 10M FREE</div>
+                <h2 class="text-2xl sm:text-3xl font-black text-white leading-tight neon-rob-text">БЫСТРЕЕ ГРАБЬ<br><span class="text-cyan-300">МАГАЗИН!</span></h2>
+                <p class="text-xs sm:text-sm text-slate-200 font-semibold">Можно забрать <span class="text-amber-300 font-black">1 бесплатный скин</span> на рынке и крутить кейсы (<span class="text-cyan-300 font-black">10 минут</span>)!</p>
+            </div>
+            <button id="token-action-btn" type="button" onclick="closeTokenModal()" class="opacity-0 pointer-events-none translate-y-4 transition-all duration-500 w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 text-slate-950 font-black text-sm sm:text-base shadow-xl">В МАГАЗИН / КЕЙСЫ</button>
+        </div>
+    </div>
+
+    <div id="deposit-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-emerald-400/50 rounded-3xl p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-black text-white">Пополнение по коду</h3><button type="button" onclick="closeModal('deposit-modal')" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button></div>
+            <p class="text-xs text-slate-300 leading-relaxed">Введите покупной код из Telegram <span class="text-sky-400 font-black">@llizly</span>. Каждый код активируется строго <span class="text-amber-300 font-black">1 раз</span>.</p>
+            <input id="topup-code-input" type="text" autocomplete="off" placeholder="Введите код пополнения..." class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 focus:border-emerald-400 outline-none text-sm font-bold text-white uppercase tracking-wider" onkeydown="if(event.key==='Enter')redeemTopupCode()">
+            <button type="button" onclick="redeemTopupCode()" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition active:scale-95">Пополнить баланс</button>
+            <div id="topup-status" class="text-xs font-semibold text-center min-h-[18px] text-slate-400"></div>
+            <div class="flex items-center justify-between bg-slate-950 border border-sky-500/40 rounded-2xl px-3.5 py-2.5"><span class="text-sky-400 font-black text-sm">@llizly</span><div class="flex items-center gap-1.5"><button type="button" onclick="copyTelegram()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 font-bold text-xs">Копировать</button><a href="https://t.me/llizly" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 font-black text-xs">Купить код</a></div></div>
+        </div>
+    </div>
+
+    <div id="withdraw-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-black text-white">Вывод скина</h3><button type="button" onclick="closeModal('withdraw-modal')" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button></div>
+            <div class="flex items-center gap-3 bg-slate-950 border border-slate-700 rounded-2xl p-3"><div id="withdraw-icon" class="w-24 h-16 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center p-1 shrink-0"></div><div class="min-w-0"><div id="withdraw-rarity" class="text-[10px] font-black uppercase"></div><div id="withdraw-name" class="text-sm font-black text-white truncate"></div><div id="withdraw-price" class="text-xs font-bold text-amber-400"></div></div></div>
+            <div class="bg-amber-500/10 border border-amber-400/40 rounded-2xl p-3 text-xs text-amber-200 leading-relaxed font-semibold">📸 <b>Сделайте скриншот</b> окна вывода и отправьте в Telegram:</div>
+            <div class="flex items-center justify-between bg-slate-950 border border-sky-500/40 rounded-2xl px-4 py-3"><span class="text-sky-400 font-black text-base">@llizly</span><button type="button" onclick="copyTelegram()" class="px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 font-black text-xs">Копировать</button></div>
+            <a href="https://t.me/llizly" target="_blank" rel="noopener" class="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-black text-xs sm:text-sm shadow-lg">Написать @llizly для вывода</a>
+        </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl bg-slate-900 border border-sky-400/50 text-white text-xs sm:text-sm font-bold shadow-2xl"></div>
+
+    <script>
+        function showFatalError(msg) {
+            try {
+                const banner = document.getElementById('js-error-banner'), text = document.getElementById('js-error-text');
+                if (banner && text) { text.textContent = String(msg || 'Unknown error'); banner.classList.remove('hidden'); }
+            } catch (e) {}
+        }
+        window.addEventListener('error', (e) => showFatalError((e.message || 'Error') + ' (' + (e.filename || '') + ':' + (e.lineno || 0) + ')'));
+        window.addEventListener('unhandledrejection', (e) => showFatalError('Promise rejection: ' + (e.reason && e.reason.message ? e.reason.message : e.reason)));
+
+        let audioCtx = null, soundEnabled = true;
+        function toggleSound() { soundEnabled = !soundEnabled; document.getElementById('sound-toggle-btn').textContent = soundEnabled ? '🔊 Звук' : '🔇 Без звука'; showToast(soundEnabled ? 'Звук включён' : 'Звук выключен'); }
+        function ensureAudio() {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+            } catch (e) {}
+        }
+        function playTickSound() {
+            if (!soundEnabled) return;
+            try {
+                ensureAudio(); if (!audioCtx) return;
+                const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(620, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(280, audioCtx.currentTime + 0.04);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.045);
+                osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+            } catch (e) {}
+        }
+        function playWinSound(isHigh) {
+            if (!soundEnabled) return;
+            try {
+                ensureAudio(); if (!audioCtx) return;
+                (isHigh ? [523, 659, 784, 1046] : [440, 554, 659]).forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.08);
+                    gain.gain.setValueAtTime(0.12, audioCtx.currentTime + idx * 0.08); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + 0.35);
+                    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(audioCtx.currentTime + idx * 0.08); osc.stop(audioCtx.currentTime + idx * 0.08 + 0.36);
+                });
+            } catch (e) {}
+        }
+
+        const RARITY_STYLES = {
+            empty:     { name: 'Пусто',     color: '#64748b', bg: 'from-slate-900 to-slate-950',    border: 'border-slate-700/80' },
+            common:    { name: 'Common',    color: '#94a3b8', bg: 'from-slate-800 to-slate-900',    border: 'border-slate-600' },
+            uncommon:  { name: 'Uncommon',  color: '#4ade80', bg: 'from-emerald-900/70 to-slate-900', border: 'border-emerald-500/70' },
+            rare:      { name: 'Rare',      color: '#38bdf8', bg: 'from-sky-900/70 to-slate-900',    border: 'border-sky-500/80' },
+            epic:      { name: 'Epic',      color: '#c084fc', bg: 'from-purple-900/75 to-slate-900', border: 'border-purple-500' },
+            legendary: { name: 'Legendary', color: '#fb7185', bg: 'from-rose-900/75 to-slate-900',   border: 'border-rose-500' },
+            arcane:    { name: 'Arcane',    color: '#f97316', bg: 'from-orange-900/80 to-slate-900', border: 'border-orange-500' },
+            nameless:  { name: 'Nameless',  color: '#facc15', bg: 'from-amber-700/80 via-yellow-900/70 to-slate-900', border: 'border-yellow-400' },
+            token:     { name: '10M TOKEN', color: '#67e8f9', bg: 'from-cyan-700/80 via-sky-900/80 to-slate-900', border: 'border-cyan-300' }
+        };
+
+        const AVATAR_PRESETS = [
+            { id: 'av1', label: 'Ops', bg: '#0ea5e9', fg: '#ffffff', glyph: '🛰️' },
+            { id: 'av2', label: 'Flame', bg: '#e11d48', fg: '#ffffff', glyph: '🔥' },
+            { id: 'av3', label: 'Frost', bg: '#0284c7', fg: '#e0f2fe', glyph: '❄️' },
+            { id: 'av4', label: 'Gold', bg: '#d97706', fg: '#fef08a', glyph: '👑' },
+            { id: 'av5', label: 'Peter', bg: '#2563eb', fg: '#fef08a', glyph: '🍻' },
+            { id: 'av6', label: 'Stewie', bg: '#dc2626', fg: '#fde047', glyph: '🏈' }
+        ];
+
+        const AGENTS_DB = [
+            { id: 'agent_ghost',   name: 'Ghost Ops',      role: 'Базовый агент',             price: 0,    c1: '#334155', c2: '#64748b', visor: '#38bdf8' },
+            { id: 'agent_peter',   name: 'Peter Griffin',  role: 'Моделька • Куахог',         price: 2500, c1: '#1d4ed8', c2: '#f8fafc', visor: '#fde047', badge: 'FG' },
+            { id: 'agent_stewie',  name: 'Stewie Griffin', role: 'Моделька • Гений с бластером',price: 4200, c1: '#dc2626', c2: '#facc15', visor: '#38bdf8', badge: 'FG' },
+            { id: 'agent_frost',   name: 'Frost Vanguard', role: 'Зимний штурмовик',          price: 1200, c1: '#0284c7', c2: '#bae6fd', visor: '#ffffff' },
+            { id: 'agent_crimson', name: 'Crimson Viper',  role: 'Скрытный агент',            price: 3500, c1: '#be123c', c2: '#fb7185', visor: '#fde047' },
+            { id: 'agent_gold',    name: 'Solar Sovereign',role: 'Элитный командир',          price: 9000, c1: '#b45309', c2: '#facc15', visor: '#fef08a' }
+        ];
+
+        const BG_THEMES = [
+            { id: 'default', name: 'Midnight Slate', premium: false, swatch: 'linear-gradient(135deg,#171f38,#060811)' },
+            { id: 'frost',   name: 'Frost Neon',     premium: true,  swatch: 'linear-gradient(135deg,#0c4a6e,#020617)' },
+            { id: 'crimson', name: 'Crimson Cyber',  premium: true,  swatch: 'linear-gradient(135deg,#4c0519,#09050a)' },
+            { id: 'gold',    name: 'Royal Gold',     premium: true,  swatch: 'linear-gradient(135deg,#451a03,#090704)' }
+        ];
+
+        function renderAgentSvg(agent) {
+            const a = agent || AGENTS_DB[0];
+            if (a.id === 'agent_peter') {
+                return '<svg viewBox="0 0 140 160" class="w-full h-full object-contain select-none" stroke="#18181b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">' +
+                    '<ellipse cx="70" cy="151" rx="42" ry="4.5" fill="#020617" opacity="0.45" stroke="none"/>' +
+                    '<path d="M40,124 L40,145 Q40,150 52,150 L68,150 L68,132 L72,132 L72,150 L92,150 Q102,150 102,143 L100,124 Z" fill="#1d6f3a"/>' +
+                    '<path d="M36,144 Q42,138 66,142 L68,150 L38,150 Z" fill="#5c3317"/>' +
+                    '<path d="M74,142 Q98,138 104,145 L102,150 L73,150 Z" fill="#5c3317"/>' +
+                    '<path d="M35,66 C20,76 18,98 28,113 C34,120 44,117 44,108 L40,94" fill="#f2b89c"/>' +
+                    '<path d="M105,66 C120,76 122,98 112,113 C106,120 96,117 96,108 L100,94" fill="#f2b89c"/>' +
+                    '<path d="M35,64 C23,71 21,85 33,93 L47,85 Z" fill="#f8fafc"/>' +
+                    '<path d="M105,64 C117,71 119,85 107,93 L93,85 Z" fill="#f8fafc"/>' +
+                    '<path d="M45,58 C28,74 28,112 40,125 L100,125 C114,112 114,74 95,58 Z" fill="#f8fafc"/>' +
+                    '<path d="M39,117 L101,117 L102,126 L38,126 Z" fill="#18181b"/>' +
+                    '<rect x="63" y="116.5" width="14" height="10" rx="2.5" fill="#eab308"/>' +
+                    '<line x1="70" y1="74" x2="70" y2="115" stroke="#64748b" stroke-width="1.4"/>' +
+                    '<circle cx="72" cy="84" r="1.4" fill="#18181b" stroke="none"/><circle cx="72" cy="96" r="1.4" fill="#18181b" stroke="none"/><circle cx="72" cy="108" r="1.4" fill="#18181b" stroke="none"/>' +
+                    '<path d="M47,64 C43,40 46,16 70,14 C94,16 99,36 97,50 C105,53 106,63 97,66 C92,72 82,74 78,74 C76,84 62,84 60,74 C52,72 49,68 47,64 Z" fill="#f2b89c"/>' +
+                    '<path d="M47,36 C49,21 58,15 70,14 C84,14 93,21 96,32 L85,30 L74,34 L63,29 L50,36 Z" fill="#5c3317"/>' +
+                    '<circle cx="65" cy="36" r="6.5" fill="#ffffff" stroke-width="2"/><circle cx="78" cy="36" r="6.5" fill="#ffffff" stroke-width="2"/>' +
+                    '<circle cx="66.5" cy="36.5" r="1.7" fill="#18181b" stroke="none"/><circle cx="79.5" cy="36.5" r="1.7" fill="#18181b" stroke="none"/>' +
+                    '<path d="M73,37 Q88,40 87,47 Q86,52 75,50" fill="#f2b89c"/>' +
+                    '<path d="M60,54 Q73,60 86,53" fill="none" stroke="#18181b" stroke-width="2.1"/>' +
+                    '<path d="M63,68 C63,75 70,75 70,69 C70,75 77,75 77,68" fill="none" stroke="#18181b" stroke-width="2"/>' +
+                    '</svg>';
+            }
+            if (a.id === 'agent_stewie') {
+                return '<svg viewBox="0 0 140 160" class="w-full h-full object-contain select-none" stroke="#18181b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">' +
+                    '<ellipse cx="70" cy="151" rx="34" ry="4" fill="#020617" opacity="0.45" stroke="none"/>' +
+                    '<path d="M48,125 L48,147 L66,147 L66,133 L74,133 L74,147 L92,147 L92,125 Z" fill="#dc2626"/>' +
+                    '<rect x="44" y="144" width="22" height="6" rx="3" fill="#18181b"/><rect x="74" y="144" width="22" height="6" rx="3" fill="#18181b"/>' +
+                    '<path d="M42,96 L98,96 L102,130 L38,130 Z" fill="#facc15"/>' +
+                    '<path d="M40,98 L54,98 L52,131 L38,130 Z" fill="#dc2626"/><path d="M86,98 L100,98 L102,130 L88,131 Z" fill="#dc2626"/>' +
+                    '<ellipse cx="70" cy="58" rx="34" ry="40" fill="#f2b89c"/>' +
+                    '<path d="M40,34 Q70,22 100,34 L97,43 Q70,33 43,43 Z" fill="#dc2626"/>' +
+                    '<circle cx="57" cy="58" r="7.5" fill="#ffffff" stroke-width="2"/><circle cx="83" cy="58" r="7.5" fill="#ffffff" stroke-width="2"/>' +
+                    '<circle cx="58.5" cy="58.5" r="2.2" fill="#18181b" stroke="none"/><circle cx="84.5" cy="58.5" r="2.2" fill="#18181b" stroke="none"/>' +
+                    '<path d="M68,66 Q73,70 68,74" fill="none" stroke="#18181b" stroke-width="2"/><path d="M60,82 Q70,87 80,82" fill="none" stroke="#18181b" stroke-width="2.1"/>' +
+                    '</svg>';
+            }
+            return '<svg viewBox="0 0 120 120" class="w-full h-full object-contain select-none"><defs><linearGradient id="ag-' + a.id + '" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="' + a.c1 + '"/><stop offset="100%" stop-color="' + a.c2 + '"/></linearGradient></defs><path d="M22,110 C24,82 40,70 60,70 C80,70 96,82 98,110 Z" fill="url(#ag-' + a.id + ')" stroke="#0f172a" stroke-width="2"/><circle cx="60" cy="46" r="23" fill="url(#ag-' + a.id + ')" stroke="#0f172a" stroke-width="2"/><rect x="40" y="38" width="40" height="13" rx="6" fill="#0f172a"/><rect x="44" y="41" width="32" height="7" rx="3" fill="' + a.visor + '"/></svg>';
+        }
+
+        let svgCounter = 0;
+        function getPatternDef(uid, p) {
+            if (p.pattern === 'carbon') return '<pattern id="' + uid + '-pat" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#0b1120" opacity="0.55"/><polygon points="0,0 4,0 4,4 0,4" fill="#ffffff" opacity="0.09"/><polygon points="4,4 8,4 8,8 4,8" fill="#ffffff" opacity="0.09"/><line x1="0" y1="4" x2="8" y2="4" stroke="#000" stroke-width="0.7" opacity="0.5"/></pattern>';
+            if (p.pattern === 'tiger') return '<pattern id="' + uid + '-pat" width="22" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)"><path d="M0,3 Q6,0 11,4 T22,3 L22,8 Q14,6 9,10 T0,9 Z" fill="#090d16" opacity="0.62"/><path d="M0,13 Q8,11 14,15 L22,14 L22,17 L0,17 Z" fill="#090d16" opacity="0.45"/></pattern>';
+            if (p.pattern === 'waves') return '<pattern id="' + uid + '-pat" width="28" height="16" patternUnits="userSpaceOnUse"><path d="M0,8 Q7,1 14,8 T28,8" fill="none" stroke="' + p.accent + '" stroke-width="2.2" opacity="0.72"/><path d="M0,13 Q7,6 14,13 T28,13" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.35"/></pattern>';
+            if (p.pattern === 'ice') return '<pattern id="' + uid + '-pat" width="26" height="24" patternUnits="userSpaceOnUse"><polygon points="0,24 13,2 26,24" fill="#e0f2fe" opacity="0.28"/><polyline points="2,12 13,6 24,16" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.65"/><circle cx="13" cy="14" r="1.4" fill="#ffffff" opacity="0.8"/></pattern>';
+            if (p.pattern === 'gold') return '<pattern id="' + uid + '-pat" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect x="0" y="0" width="5" height="20" fill="#fef08a" opacity="0.24"/><line x1="10" y1="0" x2="10" y2="20" stroke="#ffffff" stroke-width="1.1" opacity="0.45"/><rect x="14" y="0" width="2" height="20" fill="#f59e0b" opacity="0.35"/></pattern>';
+            if (p.pattern === 'neon') return '<pattern id="' + uid + '-pat" width="24" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)"><line x1="0" y1="6" x2="24" y2="6" stroke="' + p.accent + '" stroke-width="2.2" opacity="0.75"/><line x1="0" y1="14" x2="24" y2="14" stroke="#ffffff" stroke-width="0.8" opacity="0.38"/></pattern>';
+            return '<pattern id="' + uid + '-pat" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1.4" fill="#ffffff" opacity="0.14"/></pattern>';
+        }
+
+        function renderSkinModel(item) {
+            try {
+                if (!item) return '';
+                const uid = 'sk' + (++svgCounter), t = item.modelType || 'akr';
+                const p = item.palette || { c1: '#334155', c2: '#64748b', c3: '#0f172a', accent: '#38bdf8', pattern: 'carbon' };
+                const isGlow = item.rarity === 'nameless' || item.rarity === 'token' || item.rarity === 'arcane';
+                const filterDef = isGlow
+                    ? '<filter id="' + uid + '-f" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="2.6" result="glow"/><feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+                    : '<filter id="' + uid + '-f" x="-12%" y="-12%" width="124%" height="135%"><feDropShadow dx="0" dy="3.5" stdDeviation="2.2" flood-color="#020617" flood-opacity="0.82"/></filter>';
+                const defs = '<defs>' +
+                    '<linearGradient id="' + uid + '-body" x1="0%" y1="10%" x2="100%" y2="95%"><stop offset="0%" stop-color="' + p.c1 + '"/><stop offset="48%" stop-color="' + p.c2 + '"/><stop offset="100%" stop-color="' + p.c3 + '"/></linearGradient>' +
+                    '<linearGradient id="' + uid + '-metal" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#cbd5e1"/><stop offset="28%" stop-color="#64748b"/><stop offset="68%" stop-color="#1e293b"/><stop offset="100%" stop-color="#090d16"/></linearGradient>' +
+                    '<linearGradient id="' + uid + '-rim" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="45%" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.1"/></linearGradient>' +
+                    '<linearGradient id="' + uid + '-gloss" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.42"/><stop offset="42%" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="100%" stop-color="#000000" stop-opacity="0.35"/></linearGradient>' +
+                    '<radialGradient id="' + uid + '-lens" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="' + p.accent + '"/><stop offset="100%" stop-color="#0f172a"/></radialGradient>' +
+                    getPatternDef(uid, p) + filterDef + '</defs>';
+                const contactShadow = '<ellipse cx="98" cy="79" rx="64" ry="4.5" fill="#020617" opacity="0.55"/>';
+                let body = '';
+                if (t === 'empty') {
+                    body = '<g filter="url(#' + uid + '-f)"><rect x="44" y="20" width="102" height="50" rx="14" fill="#0f172a" stroke="#475569" stroke-width="2" stroke-dasharray="6 4"/><line x1="68" y1="32" x2="122" y2="58" stroke="#64748b" stroke-width="3" stroke-linecap="round"/><line x1="122" y1="32" x2="68" y2="58" stroke="#64748b" stroke-width="3" stroke-linecap="round"/></g>';
+                } else if (t === 'akr') {
+                    const path = 'M10,48 L48,44 L51,35 L100,34 L108,29 L128,29 L132,35 L154,35 L154,43 L132,43 L127,49 L109,49 L103,54 L99,77 L83,80 L85,53 L74,53 L66,78 L55,75 L60,53 L47,55 L14,65 L8,56 Z';
+                    body = '<clipPath id="' + uid + '-c"><path d="' + path + '"/></clipPath><g filter="url(#' + uid + '-f)"><rect x="153" y="36" width="24" height="6" rx="1.5" fill="url(#' + uid + '-metal)"/><rect x="174" y="34" width="7" height="10" rx="1" fill="#334155"/><rect x="128" y="30" width="26" height="3.5" rx="1" fill="url(#' + uid + '-metal)"/><path d="' + path + '" fill="url(#' + uid + '-body)" stroke="#090d16" stroke-width="1.3"/><g clip-path="url(#' + uid + '-c)"><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-pat)" opacity="0.72"/><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-gloss)"/></g><path d="M56,39 L124,39" stroke="url(#' + uid + '-rim)" stroke-width="1.6" stroke-linecap="round"/><rect x="78" y="39" width="18" height="4.5" rx="1" fill="#090d16" opacity="0.75"/><path d="M88,54 L96,54 L94,74 L86,76 Z" fill="none" stroke="' + p.accent + '" stroke-width="1.4" opacity="0.85"/><line x1="16" y1="50" x2="17" y2="61" stroke="' + p.accent + '" stroke-width="2.2"/></g>';
+                } else if (t === 'm4') {
+                    const path = 'M10,40 L44,40 L46,34 L98,34 L103,31 L138,31 L140,45 L103,45 L98,49 L92,74 L81,74 L81,49 L70,49 L64,76 L53,74 L58,49 L44,49 L42,59 L12,59 Z';
+                    body = '<clipPath id="' + uid + '-c"><path d="' + path + '"/></clipPath><g filter="url(#' + uid + '-f)"><rect x="139" y="35" width="22" height="6" fill="url(#' + uid + '-metal)"/><rect x="160" y="32" width="22" height="12" rx="2" fill="url(#' + uid + '-body)" stroke="#0f172a" stroke-width="1"/><rect x="56" y="26" width="44" height="6" rx="1.5" fill="url(#' + uid + '-metal)"/><circle cx="96" cy="29" r="2.2" fill="url(#' + uid + '-lens)"/><path d="' + path + '" fill="url(#' + uid + '-body)" stroke="#090d16" stroke-width="1.3"/><g clip-path="url(#' + uid + '-c)"><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-pat)" opacity="0.72"/><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-gloss)"/></g><line x1="108" y1="38" x2="135" y2="38" stroke="' + p.accent + '" stroke-width="2.2"/><rect x="16" y="45" width="20" height="9" rx="2" fill="#090d16" opacity="0.45"/></g>';
+                } else if (t === 'awm') {
+                    const path = 'M8,45 L53,45 L57,39 L128,39 L132,45 L152,45 L152,52 L129,52 L120,55 L114,74 L102,74 L104,55 L78,55 L74,70 L63,68 L68,53 L50,55 L10,61 Z';
+                    body = '<clipPath id="' + uid + '-c"><path d="' + path + '"/></clipPath><g filter="url(#' + uid + '-f)"><rect x="151" y="46" width="32" height="5" fill="url(#' + uid + '-metal)"/><rect x="176" y="44" width="6" height="9" rx="1" fill="#334155"/><rect x="62" y="22" width="64" height="12" rx="4" fill="url(#' + uid + '-metal)" stroke="#090d16" stroke-width="1.1"/><ellipse cx="123" cy="28" rx="2.5" ry="5" fill="url(#' + uid + '-lens)"/><path d="' + path + '" fill="url(#' + uid + '-body)" stroke="#090d16" stroke-width="1.3"/><g clip-path="url(#' + uid + '-c)"><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-pat)" opacity="0.68"/><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-gloss)"/></g><line x1="60" y1="43" x2="146" y2="43" stroke="url(#' + uid + '-rim)" stroke-width="1.5"/></g>';
+                } else if (t === 'pistol') {
+                    const path = 'M44,33 L142,33 L146,40 L146,49 L97,49 L91,76 L73,76 L77,49 L56,49 L44,44 Z';
+                    body = '<clipPath id="' + uid + '-c"><path d="' + path + '"/></clipPath><g filter="url(#' + uid + '-f)"><path d="' + path + '" fill="url(#' + uid + '-body)" stroke="#090d16" stroke-width="1.3"/><g clip-path="url(#' + uid + '-c)"><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-pat)" opacity="0.72"/><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-gloss)"/></g><line x1="50" y1="36" x2="140" y2="36" stroke="url(#' + uid + '-rim)" stroke-width="1.6"/><line x1="54" y1="42" x2="140" y2="42" stroke="' + p.accent + '" stroke-width="2"/><rect x="118" y="34" width="16" height="14" fill="#090d16" opacity="0.22"/></g>';
+                } else if (t === 'nameless') {
+                    const path = 'M22,58 L62,48 L158,20 L180,15 L167,34 L82,59 L42,69 Z';
+                    body = '<clipPath id="' + uid + '-c"><path d="' + path + '"/></clipPath><g filter="url(#' + uid + '-f)"><path d="' + path + '" fill="url(#' + uid + '-body)" stroke="#fef08a" stroke-width="1.6"/><g clip-path="url(#' + uid + '-c)"><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-pat)" opacity="0.78"/><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-gloss)"/></g><path d="M66,52 L166,24" stroke="#ffffff" stroke-width="1.8" opacity="0.85"/><polygon points="60,48 76,65 53,69" fill="#fef08a" opacity="0.88"/><rect x="14" y="57" width="34" height="13" rx="5" transform="rotate(-14 31 63)" fill="#090d16" stroke="#facc15" stroke-width="1.5"/><circle cx="116" cy="39" r="3" fill="#ffffff"/><circle cx="152" cy="28" r="2.2" fill="#ffffff"/></g>';
+                } else if (t === 'knife') {
+                    const path = 'M24,62 L66,50 L160,27 L178,34 L156,49 L78,59 L40,71 Z';
+                    body = '<clipPath id="' + uid + '-c"><path d="' + path + '"/></clipPath><g filter="url(#' + uid + '-f)"><path d="' + path + '" fill="url(#' + uid + '-body)" stroke="#e2e8f0" stroke-width="1.2"/><g clip-path="url(#' + uid + '-c)"><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-pat)" opacity="0.7"/><rect x="0" y="0" width="190" height="90" fill="url(#' + uid + '-gloss)"/></g><path d="M72,54 L166,32" stroke="url(#' + uid + '-rim)" stroke-width="2"/><rect x="13" y="61" width="35" height="12" rx="4" transform="rotate(-16 30 67)" fill="#0f172a" stroke="' + p.accent + '" stroke-width="1.5"/></g>';
+                } else if (t === 'token') {
+                    body = '<g filter="url(#' + uid + '-f)"><circle cx="95" cy="45" r="32" fill="url(#' + uid + '-body)" stroke="#e0f2fe" stroke-width="3"/><circle cx="95" cy="45" r="25" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-dasharray="5 3" opacity="0.85"/><polygon points="95,21 103,38 121,38 107,49 112,67 95,56 78,67 83,49 69,38 87,38" fill="#ffffff" opacity="0.94"/><text x="95" y="83" text-anchor="middle" fill="#67e8f9" font-size="11" font-weight="900" font-family="Montserrat,sans-serif">10M FREE</text></g>';
+                } else if (t === 'gold_pack') {
+                    body = '<g filter="url(#' + uid + '-f)"><rect x="24" y="18" width="142" height="54" rx="14" fill="url(#' + uid + '-body)" stroke="#fde047" stroke-width="2"/><text x="95" y="42" text-anchor="middle" fill="#fef08a" font-size="16" font-weight="900" font-family="Montserrat,sans-serif">+7 000 G</text><text x="95" y="60" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Montserrat,sans-serif">50% CHANCE</text></g>';
+                } else {
+                    const label = item.coverLabel || 'CASE';
+                    body = '<g filter="url(#' + uid + '-f)"><rect x="24" y="18" width="142" height="54" rx="14" fill="url(#' + uid + '-body)" stroke="#e2e8f0" stroke-width="1.6"/><rect x="70" y="18" width="50" height="54" fill="' + p.accent + '" opacity="0.28"/><rect x="26" y="20" width="138" height="16" rx="11" fill="url(#' + uid + '-gloss)" opacity="0.55"/><text x="95" y="51" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="900" font-family="Montserrat,sans-serif">' + label + '</text></g>';
+                }
+                return '<svg viewBox="0 0 190 90" class="w-full h-full object-contain select-none">' + defs + (t === 'token' || t === 'case' || t === 'gold_pack' ? '' : contactShadow) + body + '</svg>';
+            } catch (e) { return '<div class="text-xs font-black text-sky-300">' + (item && item.name ? item.name : 'ITEM') + '</div>'; }
+        }
+
+        const MAX_COMMON_PRICE = 10, MAX_UNCOMMON_PRICE = 40, MAX_RARE_PRICE = 70, MAX_EPIC_PRICE = 1000, MAX_LEGENDARY_PRICE = 3000, MAX_NAMELESS_PRICE = 200000;
+
+        const ITEMS_DB = {
+            nothing_drop:     { id: 'nothing_drop',     name: 'Пусто (Ничего)',         rarity: 'empty',     price: 0,      modelType: 'empty',     palette: { c1: '#1e293b', c2: '#334155', c3: '#0f172a', accent: '#64748b', pattern: 'carbon' } },
+            limits_7000g:     { id: 'limits_7000g',     name: '7 000 G (Награда)',      rarity: 'nameless',  price: 7000,   modelType: 'gold_pack', palette: { c1: '#d97706', c2: '#facc15', c3: '#451a03', accent: '#fef08a', pattern: 'gold' }, isGoldReward: true },
+            usp_genesis:      { id: 'usp_genesis',      name: 'USP "Genesis"',          rarity: 'common',    price: 6,      modelType: 'pistol',    palette: { c1: '#475569', c2: '#94a3b8', c3: '#1e293b', accent: '#cbd5e1', pattern: 'carbon' } },
+            p350_relic:       { id: 'p350_relic',       name: 'P350 "Relic"',           rarity: 'common',    price: 9,      modelType: 'pistol',    palette: { c1: '#57534e', c2: '#a8a29e', c3: '#1c1917', accent: '#e7e5e4', pattern: 'carbon' } },
+            akr_carbon:       { id: 'akr_carbon',       name: 'AKR "Carbon"',           rarity: 'uncommon',  price: 18,     modelType: 'akr',       palette: { c1: '#1e293b', c2: '#334155', c3: '#090d16', accent: '#4ade80', pattern: 'carbon' } },
+            akr_tiger:        { id: 'akr_tiger',        name: 'AKR "Tiger"',            rarity: 'uncommon',  price: 32,     modelType: 'akr',       palette: { c1: '#f59e0b', c2: '#d97706', c3: '#451a03', accent: '#fde047', pattern: 'tiger' } },
+            akr_frost:        { id: 'akr_frost',        name: 'AKR "Frost"',            rarity: 'uncommon',  price: 38,     modelType: 'akr',       palette: { c1: '#0ea5e9', c2: '#7dd3fc', c3: '#0c4a6e', accent: '#e0f2fe', pattern: 'ice' } },
+            m4_tiger:         { id: 'm4_tiger',         name: 'M4 "Tiger"',             rarity: 'rare',      price: 45,     modelType: 'm4',        palette: { c1: '#ea580c', c2: '#facc15', c3: '#7c2d12', accent: '#fef08a', pattern: 'tiger' } },
+            usp_pulse:        { id: 'usp_pulse',        name: 'USP "Pulse"',            rarity: 'rare',      price: 58,     modelType: 'pistol',    palette: { c1: '#2563eb', c2: '#38bdf8', c3: '#172554', accent: '#93c5fd', pattern: 'neon' } },
+            g22_frost:        { id: 'g22_frost',        name: 'G22 "Frost Wyrm"',       rarity: 'rare',      price: 70,     modelType: 'pistol',    palette: { c1: '#0284c7', c2: '#38bdf8', c3: '#082f49', accent: '#bae6fd', pattern: 'ice' } },
+            m4_neon:          { id: 'm4_neon',          name: 'M4 "Neon"',              rarity: 'epic',      price: 160,    modelType: 'm4',        palette: { c1: '#7c3aed', c2: '#ec4899', c3: '#2e1065', accent: '#f5d0fe', pattern: 'neon' } },
+            m4_snowman:       { id: 'm4_snowman',       name: 'M4 "Snowman"',           rarity: 'epic',      price: 1000,   modelType: 'm4',        palette: { c1: '#e0f2fe', c2: '#7dd3fc', c3: '#0369a1', accent: '#ffffff', pattern: 'ice' } },
+            akr_cyber:        { id: 'akr_cyber',        name: 'AKR "Cyber"',            rarity: 'epic',      price: 1000,   modelType: 'akr',       palette: { c1: '#0891b2', c2: '#22d3ee', c3: '#083344', accent: '#a5f3fc', pattern: 'neon' } },
+            awm_sport:        { id: 'awm_sport',        name: 'AWM "Sport V2"',         rarity: 'legendary', price: 3000,   modelType: 'awm',       palette: { c1: '#e11d48', c2: '#f43f5e', c3: '#4c0519', accent: '#fda4af', pattern: 'neon' } },
+            awm_winter:       { id: 'awm_winter',       name: 'AWM "Winter Sport"',     rarity: 'legendary', price: 3000,   modelType: 'awm',       palette: { c1: '#06b6d4', c2: '#3b82f6', c3: '#172554', accent: '#67e8f9', pattern: 'neon' } },
+            awm_magma:        { id: 'awm_magma',        name: 'AWM "Magma"',            rarity: 'legendary', price: 3000,   modelType: 'awm',       palette: { c1: '#dc2626', c2: '#f97316', c3: '#450a0a', accent: '#fde047', pattern: 'tiger' } },
+            karambit_claw:    { id: 'karambit_claw',    name: 'Karambit "Claw"',        rarity: 'arcane',    price: 12500,  modelType: 'knife',     palette: { c1: '#9333ea', c2: '#ec4899', c3: '#3b0764', accent: '#f0abfc', pattern: 'waves' } },
+            karambit_eclipse: { id: 'karambit_eclipse', name: 'Karambit "Eclipse"',     rarity: 'arcane',    price: 42000,  modelType: 'knife',     palette: { c1: '#1e1b4b', c2: '#7e22ce', c3: '#09090b', accent: '#e879f9', pattern: 'neon' } },
+            m9_universe:      { id: 'm9_universe',      name: 'M9 Bayonet "Universe"',  rarity: 'arcane',    price: 78000,  modelType: 'knife',     palette: { c1: '#4f46e5', c2: '#c026d3', c3: '#1e1b4b', accent: '#f0abfc', pattern: 'waves' } },
+            m9_frost:         { id: 'm9_frost',         name: 'M9 Bayonet "Frost"',     rarity: 'arcane',    price: 92000,  modelType: 'knife',     palette: { c1: '#0284c7', c2: '#67e8f9', c3: '#082f49', accent: '#ffffff', pattern: 'ice' } },
+            butterfly_solar:  { id: 'butterfly_solar',  name: 'Butterfly "Solar"',      rarity: 'arcane',    price: 115000, modelType: 'knife',     palette: { c1: '#d97706', c2: '#fbbf24', c3: '#451a03', accent: '#fef08a', pattern: 'gold' } },
+            nameless_frost:   { id: 'nameless_frost',   name: 'Nameless "Frostbite"',   rarity: 'nameless',  price: 145000, modelType: 'nameless',  palette: { c1: '#38bdf8', c2: '#e0f2fe', c3: '#0369a1', accent: '#ffffff', pattern: 'ice' } },
+            nameless_eclipse: { id: 'nameless_eclipse', name: 'Nameless "Eclipse"',     rarity: 'nameless',  price: 168000, modelType: 'nameless',  palette: { c1: '#a855f7', c2: '#f472b6', c3: '#3b0764', accent: '#fef08a', pattern: 'waves' } },
+            nameless_crimson: { id: 'nameless_crimson', name: 'Nameless "Crimson"',     rarity: 'nameless',  price: 185000, modelType: 'nameless',  palette: { c1: '#e11d48', c2: '#fbbf24', c3: '#4c0519', accent: '#fde047', pattern: 'gold' } },
+            nameless_knife:   { id: 'nameless_knife',   name: 'Нож Nameless',           rarity: 'nameless',  price: 200000, modelType: 'nameless',  palette: { c1: '#facc15', c2: '#fef08a', c3: '#b45309', accent: '#ffffff', pattern: 'gold' } },
+            xmas_token:       { id: 'xmas_token',       name: 'Жетон магазина 10м',     rarity: 'token',     price: 0,      modelType: 'token',     palette: { c1: '#06b6d4', c2: '#67e8f9', c3: '#0369a1', accent: '#ffffff', pattern: 'ice' } },
+
+            fg_akr_quahog:    { id: 'fg_akr_quahog',    name: 'AKR "Quahog"',           rarity: 'uncommon',  price: 38,     modelType: 'akr',       palette: { c1: '#2563eb', c2: '#f8fafc', c3: '#0f172a', accent: '#facc15', pattern: 'waves' } },
+            fg_m4_peter:      { id: 'fg_m4_peter',      name: 'M4 "Peter Griffin"',       rarity: 'epic',      price: 780,    modelType: 'm4',        palette: { c1: '#1d4ed8', c2: '#16a34a', c3: '#0f172a', accent: '#fef08a', pattern: 'tiger' } },
+            fg_awm_raygun:    { id: 'fg_awm_raygun',    name: 'AWM "Ray Gun"',          rarity: 'legendary', price: 3000,   modelType: 'awm',       palette: { c1: '#dc2626', c2: '#38bdf8', c3: '#1e1b4b', accent: '#fde047', pattern: 'neon' } },
+            fg_karambit_stewie:{ id: 'fg_karambit_stewie',name: 'Karambit "Stewie"',     rarity: 'arcane',    price: 96000,  modelType: 'knife',     palette: { c1: '#dc2626', c2: '#facc15', c3: '#1c1917', accent: '#ffffff', pattern: 'gold' } },
+            fg_nameless_giggity:{ id: 'fg_nameless_giggity',name: 'Nameless "Giggity"',   rarity: 'nameless',  price: 195000, modelType: 'nameless',  palette: { c1: '#2563eb', c2: '#facc15', c3: '#090d16', accent: '#fef08a', pattern: 'neon' } },
+
+            usp_steel:        { id: 'usp_steel',        name: 'USP "Steel"',            rarity: 'common',    price: 5,      modelType: 'pistol',    palette: { c1: '#64748b', c2: '#cbd5e1', c3: '#1e293b', accent: '#f1f5f9', pattern: 'carbon' } },
+            p350_sand:        { id: 'p350_sand',        name: 'P350 "Sand"',            rarity: 'common',    price: 7,      modelType: 'pistol',    palette: { c1: '#a16207', c2: '#fde68a', c3: '#422006', accent: '#fef3c7', pattern: 'carbon' } },
+            akr_slate:        { id: 'akr_slate',        name: 'AKR "Slate"',            rarity: 'common',    price: 10,     modelType: 'akr',       palette: { c1: '#334155', c2: '#64748b', c3: '#0f172a', accent: '#94a3b8', pattern: 'carbon' } },
+            m4_ash:           { id: 'm4_ash',           name: 'M4 "Ash"',               rarity: 'common',    price: 9,      modelType: 'm4',        palette: { c1: '#52525b', c2: '#a1a1aa', c3: '#18181b', accent: '#d4d4d8', pattern: 'carbon' } },
+            awm_dust:         { id: 'awm_dust',         name: 'AWM "Dust"',             rarity: 'common',    price: 10,     modelType: 'awm',       palette: { c1: '#78716c', c2: '#d6d3d1', c3: '#292524', accent: '#e7e5e4', pattern: 'carbon' } },
+            karambit_rust:    { id: 'karambit_rust',    name: 'Karambit "Rust"',        rarity: 'common',    price: 10,     modelType: 'knife',     palette: { c1: '#7c2d12', c2: '#c2410c', c3: '#270c04', accent: '#fdba74', pattern: 'carbon' } },
+            akr_moss:         { id: 'akr_moss',         name: 'AKR "Moss"',             rarity: 'uncommon',  price: 22,     modelType: 'akr',       palette: { c1: '#166534', c2: '#4ade80', c3: '#052e16', accent: '#bbf7d0', pattern: 'waves' } },
+            m4_jungle:        { id: 'm4_jungle',        name: 'M4 "Jungle"',            rarity: 'uncommon',  price: 28,     modelType: 'm4',        palette: { c1: '#15803d', c2: '#86efac', c3: '#14532d', accent: '#dcfce7', pattern: 'tiger' } },
+            usp_mint:         { id: 'usp_mint',         name: 'USP "Mint"',             rarity: 'uncommon',  price: 24,     modelType: 'pistol',    palette: { c1: '#0d9488', c2: '#5eead4', c3: '#042f2e', accent: '#ccfbf1', pattern: 'neon' } },
+            g22_cobalt:       { id: 'g22_cobalt',       name: 'G22 "Cobalt"',           rarity: 'uncommon',  price: 30,     modelType: 'pistol',    palette: { c1: '#1d4ed8', c2: '#60a5fa', c3: '#172554', accent: '#dbeafe', pattern: 'ice' } },
+            awm_pine:         { id: 'awm_pine',         name: 'AWM "Pine"',             rarity: 'uncommon',  price: 36,     modelType: 'awm',       palette: { c1: '#047857', c2: '#34d399', c3: '#022c22', accent: '#a7f3d0', pattern: 'carbon' } },
+            m9_alloy:         { id: 'm9_alloy',         name: 'M9 Bayonet "Alloy"',     rarity: 'uncommon',  price: 39,     modelType: 'knife',     palette: { c1: '#475569', c2: '#94a3b8', c3: '#0f172a', accent: '#e2e8f0', pattern: 'waves' } },
+            butterfly_slate:  { id: 'butterfly_slate',  name: 'Butterfly "Slate"',      rarity: 'uncommon',  price: 40,     modelType: 'knife',     palette: { c1: '#3f3f46', c2: '#a1a1aa', c3: '#09090b', accent: '#e4e4e7', pattern: 'carbon' } },
+            akr_volt:         { id: 'akr_volt',         name: 'AKR "Volt"',             rarity: 'rare',      price: 52,     modelType: 'akr',       palette: { c1: '#ca8a04', c2: '#facc15', c3: '#422006', accent: '#fef9c3', pattern: 'neon' } },
+            m4_glacier:       { id: 'm4_glacier',       name: 'M4 "Glacier"',           rarity: 'rare',      price: 60,     modelType: 'm4',        palette: { c1: '#0369a1', c2: '#7dd3fc', c3: '#082f49', accent: '#f0f9ff', pattern: 'ice' } },
+            usp_plasma:       { id: 'usp_plasma',       name: 'USP "Plasma"',           rarity: 'rare',      price: 55,     modelType: 'pistol',    palette: { c1: '#6d28d9', c2: '#c084fc', c3: '#2e1065', accent: '#f3e8ff', pattern: 'neon' } },
+            g22_hyper:        { id: 'g22_hyper',        name: 'G22 "Hyper"',            rarity: 'rare',      price: 64,     modelType: 'pistol',    palette: { c1: '#be185d', c2: '#f472b6', c3: '#500724', accent: '#fce7f3', pattern: 'waves' } },
+            awm_cobalt:       { id: 'awm_cobalt',       name: 'AWM "Cobalt"',           rarity: 'rare',      price: 68,     modelType: 'awm',       palette: { c1: '#1e40af', c2: '#38bdf8', c3: '#172554', accent: '#bae6fd', pattern: 'neon' } },
+            karambit_wave:    { id: 'karambit_wave',    name: 'Karambit "Wave"',        rarity: 'rare',      price: 70,     modelType: 'knife',     palette: { c1: '#0891b2', c2: '#67e8f9', c3: '#083344', accent: '#cffafe', pattern: 'waves' } },
+            m9_pulse:         { id: 'm9_pulse',         name: 'M9 Bayonet "Pulse"',     rarity: 'rare',      price: 69,     modelType: 'knife',     palette: { c1: '#2563eb', c2: '#38bdf8', c3: '#1e1b4b', accent: '#93c5fd', pattern: 'neon' } },
+            akr_synth:        { id: 'akr_synth',        name: 'AKR "Synth"',            rarity: 'epic',      price: 420,    modelType: 'akr',       palette: { c1: '#db2777', c2: '#22d3ee', c3: '#1e1b4b', accent: '#fdf4ff', pattern: 'neon' } },
+            m4_ultraviolet:   { id: 'm4_ultraviolet',   name: 'M4 "Ultraviolet"',       rarity: 'epic',      price: 540,    modelType: 'm4',        palette: { c1: '#5b21b6', c2: '#a855f7', c3: '#1e1b4b', accent: '#e9d5ff', pattern: 'waves' } },
+            usp_holo:         { id: 'usp_holo',         name: 'USP "Holo"',             rarity: 'epic',      price: 310,    modelType: 'pistol',    palette: { c1: '#06b6d4', c2: '#f472b6', c3: '#0f172a', accent: '#fef08a', pattern: 'neon' } },
+            awm_vapor:        { id: 'awm_vapor',        name: 'AWM "Vapor"',            rarity: 'epic',      price: 760,    modelType: 'awm',       palette: { c1: '#7c3aed', c2: '#2dd4bf', c3: '#090d16', accent: '#99f6e4', pattern: 'waves' } },
+            karambit_venom:   { id: 'karambit_venom',   name: 'Karambit "Venom"',       rarity: 'epic',      price: 890,    modelType: 'knife',     palette: { c1: '#15803d', c2: '#a3e635', c3: '#052e16', accent: '#ecfccb', pattern: 'tiger' } },
+            m9_prism:         { id: 'm9_prism',         name: 'M9 Bayonet "Prism"',     rarity: 'epic',      price: 940,    modelType: 'knife',     palette: { c1: '#e11d48', c2: '#38bdf8', c3: '#0f172a', accent: '#fef08a', pattern: 'gold' } },
+            butterfly_neon:   { id: 'butterfly_neon',   name: 'Butterfly "Neon"',       rarity: 'epic',      price: 1000,   modelType: 'knife',     palette: { c1: '#9333ea', c2: '#22d3ee', c3: '#1e1b4b', accent: '#f5d0fe', pattern: 'neon' } },
+            akr_inferno:      { id: 'akr_inferno',      name: 'AKR "Inferno"',          rarity: 'legendary', price: 2400,   modelType: 'akr',       palette: { c1: '#b91c1c', c2: '#facc15', c3: '#450a0a', accent: '#fef08a', pattern: 'tiger' } },
+            m4_phoenix:       { id: 'm4_phoenix',       name: 'M4 "Phoenix"',           rarity: 'legendary', price: 2650,   modelType: 'm4',        palette: { c1: '#ea580c', c2: '#fde047', c3: '#431407', accent: '#fff7ed', pattern: 'gold' } },
+            awm_astral:       { id: 'awm_astral',       name: 'AWM "Astral"',           rarity: 'legendary', price: 2900,   modelType: 'awm',       palette: { c1: '#312e81', c2: '#38bdf8', c3: '#09090b', accent: '#e0f2fe', pattern: 'waves' } },
+            karambit_magma:   { id: 'karambit_magma',   name: 'Karambit "Magma"',       rarity: 'legendary', price: 3000,   modelType: 'knife',     palette: { c1: '#dc2626', c2: '#fb923c', c3: '#450a0a', accent: '#fef08a', pattern: 'tiger' } },
+            m9_titan:         { id: 'm9_titan',         name: 'M9 Bayonet "Titan"',     rarity: 'legendary', price: 2800,   modelType: 'knife',     palette: { c1: '#0284c7', c2: '#e2e8f0', c3: '#0f172a', accent: '#38bdf8', pattern: 'ice' } },
+            butterfly_cryo:   { id: 'butterfly_cryo',   name: 'Butterfly "Cryo"',       rarity: 'legendary', price: 3000,   modelType: 'knife',     palette: { c1: '#0ea5e9', c2: '#bae6fd', c3: '#082f49', accent: '#ffffff', pattern: 'ice' } },
+            nameless_spark:   { id: 'nameless_spark',   name: 'Nameless "Spark"',       rarity: 'legendary', price: 3000,   modelType: 'nameless',  palette: { c1: '#f59e0b', c2: '#fde047', c3: '#78350f', accent: '#ffffff', pattern: 'neon' } },
+            karambit_void:    { id: 'karambit_void',    name: 'Karambit "Void"',        rarity: 'arcane',    price: 54000,  modelType: 'knife',     palette: { c1: '#09090b', c2: '#a855f7', c3: '#2e1065', accent: '#f5d0fe', pattern: 'waves' } },
+            m9_supernova:     { id: 'm9_supernova',     name: 'M9 Bayonet "Supernova"', rarity: 'arcane',    price: 88000,  modelType: 'knife',     palette: { c1: '#e11d48', c2: '#facc15', c3: '#1e1b4b', accent: '#fef9c3', pattern: 'gold' } },
+            butterfly_chrono: { id: 'butterfly_chrono', name: 'Butterfly "Chrono"',     rarity: 'arcane',    price: 120000, modelType: 'knife',     palette: { c1: '#0284c7', c2: '#c084fc', c3: '#090d16', accent: '#e0f2fe', pattern: 'neon' } },
+            nameless_aurora:  { id: 'nameless_aurora',  name: 'Nameless "Aurora"',      rarity: 'nameless',  price: 155000, modelType: 'nameless',  palette: { c1: '#10b981', c2: '#38bdf8', c3: '#1e1b4b', accent: '#a7f3d0', pattern: 'waves' } },
+            nameless_omega:   { id: 'nameless_omega',   name: 'Nameless "Omega"',       rarity: 'nameless',  price: 190000, modelType: 'nameless',  palette: { c1: '#f97316', c2: '#fef08a', c3: '#450a0a', accent: '#ffffff', pattern: 'gold' } },
+            nameless_aether:  { id: 'nameless_aether',  name: 'Nameless "Aether"',      rarity: 'nameless',  price: 200000, modelType: 'nameless',  palette: { c1: '#6366f1', c2: '#f472b6', c3: '#09090b', accent: '#fef08a', pattern: 'neon' } }
+        };
+
+        function capItemPrice(item) {
+            if (!item || typeof item !== 'object') return item;
+            if (item.isGoldReward) return item;
+            if (item.rarity === 'common' && item.price > MAX_COMMON_PRICE) item.price = MAX_COMMON_PRICE;
+            if (item.rarity === 'uncommon' && item.price > MAX_UNCOMMON_PRICE) item.price = MAX_UNCOMMON_PRICE;
+            if (item.rarity === 'rare' && item.price > MAX_RARE_PRICE) item.price = MAX_RARE_PRICE;
+            if (item.rarity === 'epic' && item.price > MAX_EPIC_PRICE) item.price = MAX_EPIC_PRICE;
+            if (item.rarity === 'legendary' && item.price > MAX_LEGENDARY_PRICE) item.price = MAX_LEGENDARY_PRICE;
+            if (item.rarity === 'nameless' && item.price > MAX_NAMELESS_PRICE) item.price = MAX_NAMELESS_PRICE;
+            return item;
+        }
+        Object.values(ITEMS_DB).forEach(capItemPrice);
+
+        const LIMITS_5050_UNLOCK_AT = new Date(2026, 11, 23, 18, 35, 0).getTime();
+        const GIFT_2027_UNLOCK_AT = new Date(2026, 11, 24, 15, 30, 0).getTime();
+
+        const CASES_DB = [
+            { id: 'case_family_guy', name: 'FAMILY GUY DROP', price: 850, isXmas: false, isFamilyGuy: true, desc: 'Коллаборация с мультсериалом «Гриффины»: Quahog, Peter Griffin, Ray Gun, Stewie и Giggity.', coverItem: { modelType: 'case', coverLabel: 'GRIFFINS', palette: { c1: '#2563eb', c2: '#facc15', c3: '#0f172a', accent: '#fef08a', pattern: 'neon' } }, items: [{ item: ITEMS_DB.fg_akr_quahog, chance: 42 }, { item: ITEMS_DB.fg_m4_peter, chance: 28 }, { item: ITEMS_DB.fg_awm_raygun, chance: 18 }, { item: ITEMS_DB.fg_karambit_stewie, chance: 9 }, { item: ITEMS_DB.fg_nameless_giggity, chance: 3 }] },
+            { id: 'case_1g', name: 'Micro Case', price: 1, isXmas: false, desc: 'Сверхдешёвый кейс за 1 G для старта с промокодов.', coverItem: { modelType: 'case', coverLabel: '1 G', palette: { c1: '#52525b', c2: '#a1a1aa', c3: '#18181b', accent: '#e4e4e7', pattern: 'carbon' } }, items: [{ item: ITEMS_DB.usp_steel, chance: 55 }, { item: ITEMS_DB.p350_sand, chance: 30 }, { item: ITEMS_DB.akr_slate, chance: 11 }, { item: ITEMS_DB.akr_moss, chance: 4 }] },
+            { id: 'case_15g', name: 'Starter Case', price: 15, isXmas: false, desc: 'Бюджетный кейс за 15 G с шансом на редкие пушки.', coverItem: { modelType: 'case', coverLabel: '15 G', palette: { c1: '#15803d', c2: '#4ade80', c3: '#052e16', accent: '#bbf7d0', pattern: 'carbon' } }, items: [{ item: ITEMS_DB.m4_ash, chance: 42 }, { item: ITEMS_DB.akr_moss, chance: 30 }, { item: ITEMS_DB.m4_jungle, chance: 18 }, { item: ITEMS_DB.akr_volt, chance: 10 }] },
+            { id: 'case_30g', name: 'Pocket Case', price: 30, isXmas: false, desc: 'Кейс за 30 G с упором на AKR и редкий AWM.', coverItem: { modelType: 'case', coverLabel: '30 G', palette: { c1: '#0e7490', c2: '#22d3ee', c3: '#083344', accent: '#a5f3fc', pattern: 'waves' } }, items: [{ item: ITEMS_DB.g22_cobalt, chance: 36 }, { item: ITEMS_DB.awm_pine, chance: 30 }, { item: ITEMS_DB.m4_glacier, chance: 22 }, { item: ITEMS_DB.awm_cobalt, chance: 12 }] },
+            { id: 'case_50g', name: 'Bronze Case', price: 50, isXmas: false, desc: 'Кейс за 50 G перед Rival Case с шансом на нож.', coverItem: { modelType: 'case', coverLabel: '50 G', palette: { c1: '#9a3412', c2: '#fb923c', c3: '#431407', accent: '#fed7aa', pattern: 'tiger' } }, items: [{ item: ITEMS_DB.usp_mint, chance: 32 }, { item: ITEMS_DB.m9_alloy, chance: 28 }, { item: ITEMS_DB.usp_plasma, chance: 22 }, { item: ITEMS_DB.karambit_wave, chance: 14 }, { item: ITEMS_DB.karambit_claw, chance: 4 }] },
+            { id: 'case_1', name: 'Rival Case', price: 150, isXmas: false, desc: 'Базовый кейс с низким шансом на редкие скины.', coverItem: { modelType: 'case', coverLabel: 'RIVAL', palette: { c1: '#334155', c2: '#64748b', c3: '#0f172a', accent: '#38bdf8', pattern: 'carbon' } }, items: [{ item: ITEMS_DB.usp_genesis, chance: 44 }, { item: ITEMS_DB.p350_relic, chance: 16 }, { item: ITEMS_DB.akr_carbon, chance: 24 }, { item: ITEMS_DB.m4_tiger, chance: 11.5 }, { item: ITEMS_DB.awm_sport, chance: 3.7 }, { item: ITEMS_DB.karambit_claw, chance: 0.8 }] },
+            { id: 'case_2', name: 'Furious Case', price: 400, isXmas: false, desc: 'Агрессивный дроп, но топовые ножи падают редко.', coverItem: { modelType: 'case', coverLabel: 'FURIOUS', palette: { c1: '#991b1b', c2: '#ef4444', c3: '#450a0a', accent: '#fca5a5', pattern: 'tiger' } }, items: [{ item: ITEMS_DB.g22_hyper, chance: 36 }, { item: ITEMS_DB.m9_pulse, chance: 28 }, { item: ITEMS_DB.usp_holo, chance: 19 }, { item: ITEMS_DB.akr_inferno, chance: 12 }, { item: ITEMS_DB.karambit_eclipse, chance: 5 }] },
+            { id: 'case_neon_vault', name: 'Neon Vault', price: 650, isXmas: false, desc: 'Новые скины Synth, Ultraviolet, Venom, Prism и Butterfly Neon.', coverItem: { modelType: 'case', coverLabel: 'NEON', palette: { c1: '#9333ea', c2: '#06b6d4', c3: '#090d16', accent: '#f5d0fe', pattern: 'neon' } }, items: [{ item: ITEMS_DB.usp_holo, chance: 30 }, { item: ITEMS_DB.akr_synth, chance: 26 }, { item: ITEMS_DB.m4_ultraviolet, chance: 20 }, { item: ITEMS_DB.karambit_venom, chance: 12 }, { item: ITEMS_DB.m9_prism, chance: 7 }, { item: ITEMS_DB.butterfly_neon, chance: 5 }] },
+            { id: 'case_3', name: 'Origin Case', price: 900, isXmas: false, desc: 'Кейс с упором на винтовки и редкие паттерны.', coverItem: { modelType: 'case', coverLabel: 'ORIGIN', palette: { c1: '#1d4ed8', c2: '#38bdf8', c3: '#172554', accent: '#93c5fd', pattern: 'waves' } }, items: [{ item: ITEMS_DB.awm_vapor, chance: 34 }, { item: ITEMS_DB.m4_neon, chance: 28 }, { item: ITEMS_DB.akr_cyber, chance: 20 }, { item: ITEMS_DB.m4_phoenix, chance: 12 }, { item: ITEMS_DB.butterfly_solar, chance: 6 }] },
+            { id: 'case_4', name: 'Empire Case', price: 2000, isXmas: false, desc: 'Дорогой кейс для охотников за Arcane и Nameless.', coverItem: { modelType: 'case', coverLabel: 'EMPIRE', palette: { c1: '#7e22ce', c2: '#c084fc', c3: '#3b0764', accent: '#f5d0fe', pattern: 'neon' } }, items: [{ item: ITEMS_DB.awm_astral, chance: 30 }, { item: ITEMS_DB.karambit_magma, chance: 26 }, { item: ITEMS_DB.m9_titan, chance: 22 }, { item: ITEMS_DB.butterfly_cryo, chance: 15 }, { item: ITEMS_DB.nameless_frost, chance: 5 }, { item: ITEMS_DB.nameless_eclipse, chance: 2 }] },
+            { id: 'case_nameless_armory', name: 'Nameless Armory', price: 3500, isXmas: false, desc: 'Элитный кейс с Aurora, Omega, Aether, Void и Supernova.', coverItem: { modelType: 'case', coverLabel: 'ARMORY', palette: { c1: '#f59e0b', c2: '#ec4899', c3: '#09090b', accent: '#fef08a', pattern: 'gold' } }, items: [{ item: ITEMS_DB.nameless_spark, chance: 35 }, { item: ITEMS_DB.karambit_void, chance: 25 }, { item: ITEMS_DB.m9_supernova, chance: 18 }, { item: ITEMS_DB.butterfly_chrono, chance: 12 }, { item: ITEMS_DB.nameless_aurora, chance: 5 }, { item: ITEMS_DB.nameless_omega, chance: 3 }, { item: ITEMS_DB.nameless_aether, chance: 2 }] },
+            { id: 'case_limits_5050', name: 'LIMITS 50/50', price: 5000, isXmas: false, isLimits5050: true, unlockAt: LIMITS_5050_UNLOCK_AT, unlockLabel: '23.12 18:35', desc: '50% шанс выиграть 7 000 G, 50% — ничего. Открытие 23.12.2026 в 18:35.', coverItem: { modelType: 'case', coverLabel: '50/50', palette: { c1: '#db2777', c2: '#06b6d4', c3: '#0f172a', accent: '#fef08a', pattern: 'neon' } }, items: [{ item: ITEMS_DB.limits_7000g, chance: 50 }, { item: ITEMS_DB.nothing_drop, chance: 50 }] },
+            { id: 'case_xmas', name: 'Рождественский кейс', price: 1200, isXmas: true, desc: 'Эпики 1 000 G, леги 3 000 G, Nameless до 200 000 G, Жетон 10м 0.001%.', coverItem: { modelType: 'case', coverLabel: 'XMAS', palette: { c1: '#0284c7', c2: '#e11d48', c3: '#082f49', accent: '#fef08a', pattern: 'ice' } }, items: [{ item: ITEMS_DB.akr_tiger, chance: 48.459 }, { item: ITEMS_DB.g22_frost, chance: 20 }, { item: ITEMS_DB.m4_snowman, chance: 20 }, { item: ITEMS_DB.awm_winter, chance: 10 }, { item: ITEMS_DB.m9_universe, chance: 0.9 }, { item: ITEMS_DB.butterfly_solar, chance: 0.6 }, { item: ITEMS_DB.nameless_frost, chance: 0.012 }, { item: ITEMS_DB.nameless_eclipse, chance: 0.01 }, { item: ITEMS_DB.nameless_crimson, chance: 0.008 }, { item: ITEMS_DB.nameless_knife, chance: 0.01 }, { item: ITEMS_DB.xmas_token, chance: 0.001 }] },
+            { id: 'case_gift_2027', name: 'GIFT 2027', price: 500, isXmas: false, isGift2027: true, unlockAt: GIFT_2027_UNLOCK_AT, unlockLabel: '24.12 15:30', desc: 'Только ножи (шанс каждого < 1%) или пусто. Открытие с 24.12.2026 в 15:30.', coverItem: { modelType: 'case', coverLabel: '2027', palette: { c1: '#d97706', c2: '#10b981', c3: '#064e3b', accent: '#fef08a', pattern: 'gold' } }, items: [{ item: ITEMS_DB.nothing_drop, chance: 96.2 }, { item: ITEMS_DB.karambit_claw, chance: 0.85 }, { item: ITEMS_DB.karambit_eclipse, chance: 0.7 }, { item: ITEMS_DB.m9_universe, chance: 0.6 }, { item: ITEMS_DB.m9_frost, chance: 0.5 }, { item: ITEMS_DB.butterfly_solar, chance: 0.45 }, { item: ITEMS_DB.nameless_frost, chance: 0.3 }, { item: ITEMS_DB.nameless_eclipse, chance: 0.2 }, { item: ITEMS_DB.nameless_crimson, chance: 0.12 }, { item: ITEMS_DB.nameless_knife, chance: 0.08 }] }
+        ];
+
+        const TICKET_COST = 20, TICKET_MAX_CASE_PRICE = 1000, TICKET_MIN_CASE_PRICE_FOR_REWARD = 100;
+        function isCaseLocked(caseObj) { return !!(caseObj && caseObj.unlockAt && Date.now() < caseObj.unlockAt); }
+        function canOpenCaseWithTickets(caseObj) { return !!(caseObj && !isCaseLocked(caseObj) && caseObj.price <= TICKET_MAX_CASE_PRICE); }
+        function formatCountdown(ms) {
+            const totalSec = Math.max(0, Math.floor(ms / 1000));
+            const days = Math.floor(totalSec / 86400), hours = Math.floor((totalSec % 86400) / 3600), mins = Math.floor((totalSec % 3600) / 60), secs = totalSec % 60;
+            const hh = String(hours).padStart(2, '0'), mm = String(mins).padStart(2, '0'), ss = String(secs).padStart(2, '0');
+            return days > 0 ? (days + 'д ' + hh + ':' + mm + ':' + ss) : (hh + ':' + mm + ':' + ss);
+        }
+
+        const XMAS_PROMO_GOAL = 100, XMAS_BASE_TOKEN_CHANCE = 0.001, TOKEN_DURATION_MS = 10 * 60 * 1000;
+        function getCaseEntriesWithPromo(caseObj) {
+            if (!caseObj) return [];
+            if (!caseObj.isXmas) return caseObj.items.map(e => ({ ...e }));
+            const promoActive = xmasOpened >= XMAS_PROMO_GOAL, mult = promoActive ? 4 : 1;
+            const tokenChance = promoActive ? +(XMAS_BASE_TOKEN_CHANCE * 4).toFixed(6) : XMAS_BASE_TOKEN_CHANCE;
+            const namelessIds = new Set(['nameless_frost', 'nameless_eclipse', 'nameless_crimson', 'nameless_knife']);
+            const boostedNamelessTotal = +(caseObj.items.filter(e => namelessIds.has(e.item.id)).reduce((s, e) => s + e.chance, 0) * mult).toFixed(4);
+            const fixedNonAkrTotal = caseObj.items
+                .filter(e => e.item.id !== 'akr_tiger' && !namelessIds.has(e.item.id) && e.item.id !== 'xmas_token')
+                .reduce((s, e) => s + e.chance, 0);
+            const akrChance = +Math.max(0, 100 - (fixedNonAkrTotal + boostedNamelessTotal + tokenChance)).toFixed(6);
+            return caseObj.items.map(entry => {
+                if (namelessIds.has(entry.item.id)) return { item: entry.item, chance: +(entry.chance * mult).toFixed(4) };
+                if (entry.item.id === 'xmas_token') return { item: entry.item, chance: tokenChance };
+                if (entry.item.id === 'akr_tiger') return { item: entry.item, chance: akrChance };
+                return { item: entry.item, chance: entry.chance };
+            });
+        }
+        function renderXmasPromoWidget(caseObj) {
+            if (!caseObj || !caseObj.isXmas) return '';
+            const pct = Math.min(100, Math.round((xmasOpened / XMAS_PROMO_GOAL) * 100)), active = xmasOpened >= XMAS_PROMO_GOAL;
+            return '<div class="relative z-10 mt-2.5 rounded-2xl p-2.5 border ' + (active ? 'bg-amber-500/15 border-amber-400/70' : 'bg-slate-950/75 border-cyan-400/35') + '"><div class="flex items-center justify-between gap-2 text-[10px] font-black uppercase"><span class="' + (active ? 'text-amber-300' : 'text-cyan-300') + '">' + (active ? '🔥 АКЦИЯ 100+ АКТИВНА' : '🎁 Акция 100 кейсов') + '</span><span class="text-white">' + xmasOpened + ' / ' + XMAS_PROMO_GOAL + '</span></div><div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden mt-1.5"><div class="h-full ' + (active ? 'bg-amber-400' : 'bg-cyan-400') + '" style="width:' + pct + '%"></div></div></div>';
+        }
+
+        const PROMO_SALT = 'CASE_DROP_XMAS_2026_SALT', PROMO_BUCKET_MOD = 1000003, PROMO_REWARDS = new Map(), TOPUP_CODE_REWARDS = new Map();
+        function hashPromoCode(code) {
+            const str = PROMO_SALT + '|' + String(code || '').trim().toUpperCase();
+            let h1 = 2166136261, h2 = 0x9e3779b9;
+            for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 ^= ch; h1 = Math.imul(h1, 16777619); h2 = Math.imul(h2 ^ ch, 2246822519) + (i * 131); }
+            return ((h1 >>> 0) % PROMO_BUCKET_MOD).toString(36) + ':' + ((h2 >>> 0) % PROMO_BUCKET_MOD).toString(36);
+        }
+        (function buildCodes() {
+            for (let i = 1; i <= 100; i++) PROMO_REWARDS.set(hashPromoCode('XMAS-' + String(i * 73 + 109).padStart(4, '0') + '-' + String((i * 37 + 19) % 9973).padStart(4, '0')), 500000);
+            PROMO_REWARDS.set(hashPromoCode('PEPERONITA1488'), 10); PROMO_REWARDS.set(hashPromoCode('50-2=0'), 4);
+            TOPUP_CODE_REWARDS.set(hashPromoCode('DONI1728'), 100); TOPUP_CODE_REWARDS.set(hashPromoCode('FORSE1728'), 500);
+            TOPUP_CODE_REWARDS.set(hashPromoCode('LINKE1728'), 1000); TOPUP_CODE_REWARDS.set(hashPromoCode('LINKS1728'), 5000);
+            TOPUP_CODE_REWARDS.set(hashPromoCode('172839654##VL'), 5000000);
+        })();
+
+        const STORAGE_KEY = 'case_sim_state_v10';
+        let balance = 0, tickets = 0, inventory = [], xmasOpened = 0, tokenExpiresAt = null, tokenMarketClaimed = false, usedPromoHashes = [], usedTopupCodeHashes = [], premiumExpiresAt = null;
+        let profile = { nickname: 'Player', avatarType: 'preset', avatarValue: 'av1', equippedAgent: 'agent_ghost', ownedAgents: ['agent_ghost'], background: 'default' };
+        let currentCase = null, isSpinning = false, isUpgrading = false, currentUpgradePointerDeg = 0, lastDroppedItem = null, lastX10Drops = [], pendingTokenAnimAfterX10 = false;
+        let timerInterval = null, premiumInterval = null, lockCountdownInterval = null, toastTimer = null, minigameMode = 'duel', selectedDuelIdx = null, currentDuelBotItem = null, selectedUpgradeFromIdx = null, selectedUpgradeTargetId = null;
+        let npcRoundActive = false, npcHits = 0, npcTimeLeft = 12.0, npcSpawnTimer = null, npcTickTimer = null;
+
+        function formatGold(val) { return Number(val || 0).toLocaleString('ru-RU') + ' G'; }
+        function isTokenActive() { return typeof tokenExpiresAt === 'number' && tokenExpiresAt > Date.now(); }
+        function isPremiumActive() { return typeof premiumExpiresAt === 'number' && premiumExpiresAt > Date.now(); }
+        function canUseTokenOnMarket() { return isTokenActive() && !tokenMarketClaimed; }
+        function getCasePrice(basePrice) { return isTokenActive() ? 0 : Math.max(1, Math.round(isPremiumActive() ? basePrice * 0.6 : basePrice)); }
+        function getSkinBuyPrice(basePrice) { return canUseTokenOnMarket() ? 0 : Math.max(0, Math.round(isPremiumActive() ? basePrice * 0.88 : basePrice)); }
+        function awardTicketsForCaseOpen(caseObj, count) {
+            if (!caseObj || caseObj.price < TICKET_MIN_CASE_PRICE_FOR_REWARD) return 0;
+            const gained = Math.max(1, Number(count || 1));
+            tickets += gained;
+            return gained;
+        }
+
+        function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ balance, tickets, inventory, xmasOpened, tokenExpiresAt, tokenMarketClaimed, usedPromoHashes, usedTopupCodeHashes, premiumExpiresAt, profile })); } catch (e) {} }
+        function loadState() {
+            try {
+                let raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || JSON.parse(localStorage.getItem('case_sim_state_v9') || 'null') || JSON.parse(localStorage.getItem('case_sim_state_v8') || 'null') || JSON.parse(localStorage.getItem('case_sim_state_v7') || 'null');
+                if (raw && typeof raw === 'object') {
+                    balance = Number.isFinite(raw.balance) ? raw.balance : 0;
+                    tickets = Number.isFinite(raw.tickets) && raw.tickets >= 0 ? Math.floor(raw.tickets) : 0;
+                    inventory = Array.isArray(raw.inventory) ? raw.inventory.filter(i => i && i.id !== 'nothing_drop').map(i => capItemPrice({ ...i })) : [];
+                    xmasOpened = Number.isFinite(raw.xmasOpened) && raw.xmasOpened >= 0 ? Math.floor(raw.xmasOpened) : 0;
+                    tokenExpiresAt = typeof raw.tokenExpiresAt === 'number' && raw.tokenExpiresAt > Date.now() ? raw.tokenExpiresAt : null;
+                    tokenMarketClaimed = !!raw.tokenMarketClaimed;
+                    usedPromoHashes = Array.isArray(raw.usedPromoHashes) ? raw.usedPromoHashes : [];
+                    usedTopupCodeHashes = Array.isArray(raw.usedTopupCodeHashes) ? raw.usedTopupCodeHashes : [];
+                    premiumExpiresAt = typeof raw.premiumExpiresAt === 'number' && raw.premiumExpiresAt > Date.now() ? raw.premiumExpiresAt : null;
+                    if (raw.profile) profile = { ...profile, ...raw.profile };
+                }
+            } catch (e) {}
+        }
+
+        function applyBackgroundTheme() {
+            const theme = BG_THEMES.find(t => t.id === profile.background) || BG_THEMES[0];
+            if (theme.premium && !isPremiumActive()) profile.background = 'default';
+            document.body.setAttribute('data-bg', profile.background || 'default');
+        }
+        function syncPremiumStatusUI() {
+            const active = isPremiumActive();
+            document.getElementById('premium-header-badge').classList.toggle('hidden', !active);
+            const pill = document.getElementById('profile-owned-premium-pill');
+            const status = document.getElementById('profile-premium-status');
+            const timerLabel = document.getElementById('premium-timer-label');
+            const avBadge = document.getElementById('profile-avatar-premium-badge');
+            if (avBadge) avBadge.classList.toggle('hidden', !active);
+            if (pill) pill.classList.toggle('hidden', !active);
+            if (active) {
+                const rem = formatCountdown(premiumExpiresAt - Date.now());
+                if (status) { status.textContent = 'Активна • осталось ' + rem; status.className = 'text-[11px] font-extrabold text-emerald-300'; }
+                if (timerLabel) { timerLabel.textContent = rem; timerLabel.className = 'font-mono text-xs font-black text-emerald-300'; }
+            } else {
+                if (status) { status.textContent = 'Подписка не активна'; status.className = 'text-[11px] font-bold text-slate-400'; }
+                if (timerLabel) { timerLabel.textContent = 'Не активна'; timerLabel.className = 'font-mono text-xs font-black text-slate-400'; }
+            }
+        }
+        function startPremiumLoop() {
+            if (premiumInterval) clearInterval(premiumInterval);
+            syncPremiumStatusUI();
+            premiumInterval = setInterval(() => {
+                const wasActive = document.getElementById('premium-header-badge') && !document.getElementById('premium-header-badge').classList.contains('hidden');
+                syncPremiumStatusUI();
+                if (wasActive && !isPremiumActive()) {
+                    premiumExpiresAt = null; applyBackgroundTheme(); saveState(); renderCases(); renderMarket(); renderProfile(); updateBalanceUI();
+                    showToast('Срок подписки Премиум истёк.');
+                }
+            }, 1000);
+        }
+        function syncCaseOpenButtonsState() {
+            if (!currentCase) return;
+            const locked = isCaseLocked(currentCase), p1 = getCasePrice(currentCase.price);
+            document.getElementById('open-case-price').textContent = isTokenActive() ? '0 G (FREE)' : formatGold(p1);
+            document.getElementById('open-case-price-x10').textContent = isTokenActive() ? '0 G (FREE)' : formatGold(p1 * 10);
+            const lockBanner = document.getElementById('open-case-lock-banner');
+            if (locked) { lockBanner.textContent = '🔒 Осмотр доступен. Открытие ' + (currentCase.unlockLabel || '') + ' (' + formatCountdown(currentCase.unlockAt - Date.now()) + ')'; lockBanner.classList.remove('hidden'); }
+            else lockBanner.classList.add('hidden');
+            const ticketBtn = document.getElementById('spin-ticket-btn');
+            const canTicket = canOpenCaseWithTickets(currentCase);
+            if (ticketBtn) {
+                ticketBtn.classList.toggle('hidden', !canTicket);
+                ticketBtn.disabled = isSpinning || locked || tickets < TICKET_COST;
+                ticketBtn.classList.toggle('opacity-50', isSpinning || locked || tickets < TICKET_COST);
+            }
+            if (!isSpinning) ['spin-btn', 'spin-x10-btn'].forEach(id => { const b = document.getElementById(id); if (b) { b.disabled = locked; b.classList.toggle('opacity-50', locked); } });
+        }
+        function updateBalanceUI() {
+            document.getElementById('balance-display').textContent = formatGold(balance);
+            document.getElementById('tickets-display').textContent = String(tickets);
+            document.getElementById('inv-count').textContent = String(inventory.length);
+            document.getElementById('promo-used-count').textContent = String(usedPromoHashes.length);
+            syncPremiumStatusUI();
+            syncCaseOpenButtonsState();
+        }
+        function showToast(msg) {
+            const el = document.getElementById('toast'); el.textContent = msg; el.classList.remove('hidden');
+            clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        function buyPremium(plan) {
+            const isMonth = plan === 'month', cost = isMonth ? 10000 : 1000;
+            if (balance < cost) { showToast('Недостаточно G! Купите код у @llizly.'); openDepositModal(); return; }
+            balance -= cost; premiumExpiresAt = (isPremiumActive() ? premiumExpiresAt : Date.now()) + (isMonth ? 30 : 7) * 86400000;
+            saveState(); applyBackgroundTheme(); updateBalanceUI(); renderCases(); renderMarket(); renderProfile(); playWinSound(true);
+            showToast(isMonth ? 'Премиум активирован на 30 дней!' : 'Премиум активирован на 7 дней!');
+        }
+        function updateNickname(val) { profile.nickname = String(val || '').trim().slice(0, 20) || 'Player'; saveState(); renderProfile(); }
+        function selectAvatarPreset(id) { profile.avatarType = 'preset'; profile.avatarValue = id; saveState(); renderProfile(); }
+        function handleAvatarUpload(e) {
+            const file = e?.target?.files?.[0]; if (!file || file.size > 2 * 1024 * 1024) return;
+            const r = new FileReader(); r.onload = () => { profile.avatarType = 'custom'; profile.avatarValue = String(r.result || ''); saveState(); renderProfile(); }; r.readAsDataURL(file);
+        }
+        function buyOrEquipAgent(id) {
+            const a = AGENTS_DB.find(x => x.id === id); if (!a) return;
+            if (!profile.ownedAgents.includes(id)) { const p = getSkinBuyPrice(a.price); if (balance < p) { showToast('Недостаточно G'); return; } balance -= p; profile.ownedAgents.push(id); }
+            profile.equippedAgent = id; saveState(); updateBalanceUI(); renderProfile();
+        }
+        function selectBackgroundTheme(id) {
+            const t = BG_THEMES.find(x => x.id === id); if (!t) return;
+            if (t.premium && !isPremiumActive()) { showToast('Только с Премиум!'); return; }
+            profile.background = id; applyBackgroundTheme(); saveState(); renderProfile();
+        }
+        function renderProfile() {
+            const activePrem = isPremiumActive();
+            document.getElementById('profile-nickname-input').value = profile.nickname || 'Player';
+            syncPremiumStatusUI();
+            const avBox = document.getElementById('profile-avatar-box');
+            if (profile.avatarType === 'custom' && profile.avatarValue) avBox.innerHTML = '<img src="' + profile.avatarValue + '" class="w-full h-full object-cover">';
+            else { const p = AVATAR_PRESETS.find(a => a.id === profile.avatarValue) || AVATAR_PRESETS[0]; avBox.innerHTML = '<div class="w-full h-full flex items-center justify-center text-3xl" style="background:' + p.bg + ';color:' + p.fg + '">' + p.glyph + '</div>'; }
+            const eq = AGENTS_DB.find(a => a.id === profile.equippedAgent) || AGENTS_DB[0];
+            document.getElementById('profile-equipped-agent-svg').innerHTML = renderAgentSvg(eq);
+            document.getElementById('profile-equipped-agent-name').textContent = eq.name;
+            document.getElementById('profile-equipped-agent-role').textContent = eq.role;
+            document.getElementById('avatar-presets-grid').innerHTML = AVATAR_PRESETS.map(p => '<button type="button" onclick="selectAvatarPreset(\'' + p.id + '\')" class="rounded-2xl p-2.5 border text-center ' + (profile.avatarType === 'preset' && profile.avatarValue === p.id ? 'border-sky-300 ring-2 ring-sky-400/70 bg-slate-900' : 'border-slate-700 bg-slate-950/70') + '"><div class="w-12 h-12 mx-auto rounded-xl flex items-center justify-center text-2xl" style="background:' + p.bg + ';color:' + p.fg + '">' + p.glyph + '</div><div class="text-[10px] font-bold text-slate-200 mt-1.5">' + p.label + '</div></button>').join('');
+            document.getElementById('agents-grid').innerHTML = AGENTS_DB.map(a => { const owned = profile.ownedAgents.includes(a.id), isEq = profile.equippedAgent === a.id, p = getSkinBuyPrice(a.price); return '<div class="rounded-2xl bg-slate-950/80 border ' + (isEq ? 'border-amber-300' : (a.badge === 'FG' ? 'border-blue-400/60' : 'border-slate-700')) + ' p-3 flex flex-col justify-between"><div><div class="flex items-center justify-between"><span class="text-[9px] font-black uppercase text-slate-400">' + a.role + '</span>' + (a.badge ? '<span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[9px] font-black">FAMILY GUY</span>' : '') + '</div><div class="h-28 flex items-center justify-center">' + renderAgentSvg(a) + '</div><div class="text-sm font-black text-white mt-1">' + a.name + '</div></div><button type="button" onclick="buyOrEquipAgent(\'' + a.id + '\')" class="mt-3 w-full py-2 rounded-xl font-black text-xs ' + (isEq ? 'bg-emerald-500 text-slate-950' : (owned ? 'bg-sky-500 text-slate-950' : 'bg-amber-400 text-slate-950')) + '">' + (isEq ? '✓ Надет' : (owned ? 'Надеть' : 'Купить • ' + formatGold(p))) + '</button></div>'; }).join('');
+            document.getElementById('backgrounds-grid').innerHTML = BG_THEMES.map(t => { const locked = t.premium && !activePrem; return '<button type="button" onclick="selectBackgroundTheme(\'' + t.id + '\')" class="rounded-2xl p-3 border text-left ' + (profile.background === t.id ? 'border-amber-300 bg-slate-900' : 'border-slate-700 bg-slate-950/70') + '"><div class="h-12 rounded-xl mb-2" style="background:' + t.swatch + '"></div><div class="text-xs font-black text-white">' + t.name + '</div><div class="text-[10px] font-bold ' + (locked ? 'text-amber-300' : 'text-emerald-400') + '">' + (locked ? '🔒 Премиум' : 'Применить') + '</div></button>'; }).join('');
+        }
+
+        function openPromoModal() { document.getElementById('promo-status').textContent = ''; document.getElementById('promo-input').value = ''; updateBalanceUI(); document.getElementById('promo-modal').classList.remove('hidden'); }
+        function redeemPromoCode() {
+            const code = document.getElementById('promo-input').value.trim().toUpperCase(), status = document.getElementById('promo-status'), h = hashPromoCode(code);
+            if (!PROMO_REWARDS.has(h)) { status.textContent = 'Неверный промокод.'; status.className = 'text-xs font-semibold text-center text-rose-400'; return; }
+            if (usedPromoHashes.includes(h)) { status.textContent = 'Уже активирован.'; status.className = 'text-xs font-semibold text-center text-amber-300'; return; }
+            const reward = PROMO_REWARDS.get(h); usedPromoHashes.push(h); balance += reward; saveState(); updateBalanceUI(); playWinSound(reward >= 100);
+            status.textContent = 'Активировано! +' + formatGold(reward); status.className = 'text-xs font-bold text-center text-emerald-400';
+        }
+        function openDepositModal() { document.getElementById('topup-status').textContent = ''; document.getElementById('topup-code-input').value = ''; document.getElementById('deposit-modal').classList.remove('hidden'); }
+        function redeemTopupCode() {
+            const code = document.getElementById('topup-code-input').value.trim().toUpperCase(), status = document.getElementById('topup-status'), h = hashPromoCode(code);
+            if (!TOPUP_CODE_REWARDS.has(h)) { status.textContent = 'Неверный код. Купите у @llizly.'; status.className = 'text-xs font-semibold text-center text-rose-400'; return; }
+            if (usedTopupCodeHashes.includes(h)) { status.textContent = 'Код уже использован (1 раз).'; status.className = 'text-xs font-semibold text-center text-amber-300'; return; }
+            const amount = TOPUP_CODE_REWARDS.get(h); usedTopupCodeHashes.push(h); balance += amount; saveState(); updateBalanceUI(); playWinSound(amount >= 1000);
+            status.textContent = 'Пополнено +' + formatGold(amount) + '!'; status.className = 'text-xs font-bold text-center text-emerald-400';
+        }
+
+        function updateTokenBannerText() {
+            const el = document.getElementById('token-banner-title');
+            if (!el) return;
+            el.textContent = tokenMarketClaimed
+                ? 'Жетон активен: бесплатный скин на рынке уже взят (1/1) • Кейсы бесплатны'
+                : 'Жетон активен: 1 бесплатный скин на рынке (0/1) • Кейсы бесплатны';
+        }
+        function startTokenTimerLoop() {
+            if (timerInterval) clearInterval(timerInterval);
+            updateTokenBannerText();
+            timerInterval = setInterval(() => {
+                if (!isTokenActive()) { tokenExpiresAt = null; tokenMarketClaimed = false; document.getElementById('token-banner').classList.add('hidden'); clearInterval(timerInterval); saveState(); renderCases(); renderMarket(); updateBalanceUI(); return; }
+                document.getElementById('token-banner').classList.remove('hidden');
+                const d = Math.max(0, Math.floor((tokenExpiresAt - Date.now()) / 1000));
+                document.getElementById('token-timer').textContent = String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0');
+            }, 1000);
+        }
+        function startLockCountdownLoop() {
+            lockCountdownInterval = setInterval(() => {
+                document.querySelectorAll('[data-lock-countdown]').forEach(el => {
+                    const target = Number(el.getAttribute('data-lock-countdown')) || 0;
+                    const l = target - Date.now();
+                    el.textContent = l > 0 ? ('Откроется через ' + formatCountdown(l)) : 'Доступно!';
+                });
+                syncCaseOpenButtonsState();
+            }, 1000);
+        }
+        function activateFreeToken(showAnim) { tokenExpiresAt = Date.now() + TOKEN_DURATION_MS; tokenMarketClaimed = false; saveState(); startTokenTimerLoop(); renderCases(); renderMarket(); updateBalanceUI(); if (showAnim) playTokenUnfreezeAnimation(); }
+        function playTokenUnfreezeAnimation() {
+            const modal = document.getElementById('token-modal'), ice = document.getElementById('ice-shell'), cracks = document.getElementById('ice-cracks'), flash = document.getElementById('token-flash'), tokenSvg = document.getElementById('token-modal-svg');
+            tokenSvg.innerHTML = renderSkinModel(ITEMS_DB.xmas_token); ice.classList.remove('hidden', 'ice-phase-drop', 'ice-phase-shake'); cracks.classList.remove('visible'); modal.classList.remove('hidden');
+            void ice.offsetWidth; ice.classList.add('ice-phase-drop');
+            setTimeout(() => { ice.classList.remove('ice-phase-drop'); ice.classList.add('ice-phase-shake'); cracks.classList.add('visible'); }, 800);
+            setTimeout(() => { ice.classList.add('hidden'); flash.classList.remove('hidden'); flash.classList.add('flash-burst'); playWinSound(true); }, 2000);
+            setTimeout(() => { tokenSvg.className = 'w-52 h-52 flex items-center justify-center scale-100 opacity-100 token-revealed'; document.getElementById('token-reveal-text').className = 'opacity-100 translate-y-0 transition-all duration-500 space-y-2.5'; document.getElementById('token-action-btn').className = 'opacity-100 pointer-events-auto translate-y-0 transition-all duration-500 w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black text-sm sm:text-base shadow-xl'; }, 2400);
+        }
+        function closeTokenModal() { document.getElementById('token-modal').classList.add('hidden'); }
+
+        function switchTab(tab) {
+            if (isSpinning || isUpgrading) return;
+            stopNpcShooterRound(true);
+            ['cases', 'case-open', 'inventory', 'market', 'minigame', 'profile'].forEach(id => document.getElementById('tab-' + id)?.classList.add('hidden'));
+            document.getElementById('tab-' + tab)?.classList.remove('hidden');
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const active = btn.getAttribute('data-tab') === tab || (tab === 'case-open' && btn.getAttribute('data-tab') === 'cases');
+                btn.className = active ? 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-sky-500 text-slate-950 shadow-md shrink-0' : 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-800/80 text-slate-300 hover:bg-slate-700 shrink-0';
+            });
+            if (tab === 'inventory') renderInventory();
+            if (tab === 'market') renderMarket();
+            if (tab === 'cases') renderCases();
+            if (tab === 'minigame') renderMinigameBoards();
+            if (tab === 'profile') renderProfile();
+        }
+
+        function switchMinigameMode(mode) {
+            if (isUpgrading) return; stopNpcShooterRound(true); minigameMode = mode;
+            document.getElementById('minigame-duel-panel').classList.toggle('hidden', mode !== 'duel');
+            document.getElementById('minigame-upgrade-panel').classList.toggle('hidden', mode !== 'upgrade');
+            document.getElementById('minigame-shooter-panel').classList.toggle('hidden', mode !== 'shooter');
+            renderMinigameBoards();
+        }
+        function stopNpcShooterRound(silent) {
+            npcRoundActive = false; clearInterval(npcSpawnTimer); clearInterval(npcTickTimer);
+            const btn = document.getElementById('npc-start-btn'); if (btn) { btn.disabled = false; btn.textContent = 'Старт раунда'; }
+            if (!silent) document.querySelectorAll('#npc-arena .npc-target').forEach(el => el.remove());
+        }
+        function spawnNpcTarget() {
+            if (!npcRoundActive) return;
+            const arena = document.getElementById('npc-arena'), rect = arena.getBoundingClientRect(), isBoss = Math.random() < 0.22;
+            const t = document.createElement('button'); t.type = 'button'; t.className = 'npc-target' + (isBoss ? ' boss' : '');
+            t.style.left = (48 + Math.random() * Math.max(40, rect.width - 96)) + 'px';
+            t.style.top = (48 + Math.random() * Math.max(40, rect.height - 96)) + 'px';
+            t.innerHTML = '<span class="text-xl leading-none">' + (isBoss ? '🤖' : '🎯') + '</span><span class="text-[8px] font-black text-slate-950">' + (isBoss ? 'VIP' : 'NPC') + '</span>';
+            t.onclick = (e) => { e.stopPropagation(); if (!npcRoundActive) return; npcHits += isBoss ? 2 : 1; document.getElementById('npc-hits').textContent = String(npcHits); playTickSound(); t.remove(); };
+            arena.appendChild(t); setTimeout(() => t.remove(), isBoss ? 1150 : 1550);
+        }
+        function startNpcShooterRound() {
+            stopNpcShooterRound(true); npcRoundActive = true; npcHits = 0; npcTimeLeft = 12.0;
+            document.getElementById('npc-hits').textContent = '0'; document.getElementById('npc-time').textContent = '12.0s'; document.getElementById('npc-shooter-result').textContent = '';
+            document.getElementById('npc-arena-placeholder').classList.add('hidden');
+            document.getElementById('npc-start-btn').disabled = true; spawnNpcTarget();
+            npcSpawnTimer = setInterval(spawnNpcTarget, 620);
+            npcTickTimer = setInterval(() => {
+                npcTimeLeft = Math.max(0, +(npcTimeLeft - 0.1).toFixed(1)); document.getElementById('npc-time').textContent = npcTimeLeft.toFixed(1) + 's';
+                if (npcTimeLeft <= 0) {
+                    stopNpcShooterRound(true); document.querySelectorAll('#npc-arena .npc-target').forEach(el => el.remove());
+                    const res = document.getElementById('npc-shooter-result');
+                    if (npcHits >= 6) { const reward = 1 + Math.floor(Math.random() * 4); balance += reward; saveState(); updateBalanceUI(); playWinSound(false); res.textContent = 'Победа! Сбито ' + npcHits + ' NPC — награда +' + reward + ' G!'; }
+                    else { playTickSound(); res.textContent = 'Поражение: сбито ' + npcHits + ' из 6 NPC.'; }
+                }
+            }, 100);
+        }
+
+        function renderMinigameBoards() { renderDuelBoard(); renderUpgradeBoard(); }
+        function pickDuelBotSkin(p) { const pool = Object.values(ITEMS_DB).filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward && i.price > 0).sort((a, b) => Math.abs(a.price - p) - Math.abs(b.price - p)); return pool[Math.floor(Math.random() * Math.min(4, pool.length))]; }
+        function selectDuelSkin(idx) { const items = inventory.filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward); if (!items[idx]) return; selectedDuelIdx = idx; currentDuelBotItem = pickDuelBotSkin(items[idx].price || 100); renderDuelBoard(); }
+        function renderDuelBoard() {
+            const grid = document.getElementById('duel-inventory-grid'), empty = document.getElementById('duel-empty'), items = inventory.filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward);
+            const p = selectedDuelIdx !== null ? items[selectedDuelIdx] : null;
+            document.getElementById('duel-player-icon').innerHTML = p ? renderSkinModel(p) : 'Не выбран'; document.getElementById('duel-player-name').textContent = p ? p.name : 'Выберите ниже'; document.getElementById('duel-player-price').textContent = p ? formatGold(p.price) : '0 G';
+            document.getElementById('duel-bot-icon').innerHTML = currentDuelBotItem ? renderSkinModel(currentDuelBotItem) : 'Ожидает ставки'; document.getElementById('duel-bot-name').textContent = currentDuelBotItem ? currentDuelBotItem.name : '—'; document.getElementById('duel-bot-price').textContent = currentDuelBotItem ? formatGold(currentDuelBotItem.price) : '0 G';
+            if (!items.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+            grid.innerHTML = items.map((item, idx) => '<button type="button" onclick="selectDuelSkin(' + idx + ')" class="text-left bg-gradient-to-b ' + RARITY_STYLES[item.rarity].bg + ' border ' + (idx === selectedDuelIdx ? 'border-amber-300 ring-2 ring-amber-400/70' : RARITY_STYLES[item.rarity].border) + ' rounded-2xl p-2.5"><div class="w-full h-16 flex items-center justify-center">' + renderSkinModel(item) + '</div><div class="text-[10px] font-bold text-white truncate mt-1">' + item.name + '</div><div class="text-[10px] font-black text-amber-400">' + formatGold(item.price) + '</div></button>').join('');
+        }
+        function playSkinDuel() {
+            const items = inventory.filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward); if (selectedDuelIdx === null || !items[selectedDuelIdx]) return;
+            const p = items[selectedDuelIdx], b = currentDuelBotItem || pickDuelBotSkin(p.price || 100), won = Math.random() < Math.max(0.15, Math.min(0.85, (p.price || 1) / ((p.price || 1) + b.price)));
+            const idx = inventory.findIndex(i => i.uid === p.uid); if (idx !== -1) inventory.splice(idx, 1);
+            if (won) { inventory.unshift({ ...p, uid: Date.now() + Math.random() }, { ...b, uid: Date.now() + Math.random() + 1 }); document.getElementById('duel-result-text').textContent = 'Победа! Забран ' + b.name; }
+            else { balance += Math.max(10, Math.round((p.price || 0) * 0.2)); document.getElementById('duel-result-text').textContent = 'Поражение.'; }
+            selectedDuelIdx = null; currentDuelBotItem = null; saveState(); updateBalanceUI(); renderMinigameBoards();
+        }
+        function getUpgradeChance(f, t) { return (!f || !t || t <= f) ? 0 : Math.max(5, Math.min(85, Math.round(((f / t) * 0.85 * 100) * 10) / 10)); }
+        function selectUpgradeFrom(idx) { const items = inventory.filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward); if (!items[idx]) return; selectedUpgradeFromIdx = idx; const targets = Object.values(ITEMS_DB).filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward && i.price > items[idx].price).sort((a, b) => a.price - b.price); if (!targets.some(t => t.id === selectedUpgradeTargetId)) selectedUpgradeTargetId = targets[0]?.id || null; renderUpgradeBoard(); }
+        function selectUpgradeTarget(id) { if (!isUpgrading) { selectedUpgradeTargetId = id; renderUpgradeBoard(); } }
+        function renderUpgradeBoard() {
+            const invGrid = document.getElementById('upg-inventory-grid'), tgtGrid = document.getElementById('upg-targets-grid'), empty = document.getElementById('upg-empty'), items = inventory.filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward);
+            const fromItem = selectedUpgradeFromIdx !== null ? items[selectedUpgradeFromIdx] : null;
+            const targets = Object.values(ITEMS_DB).filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward && (!fromItem || i.price > fromItem.price)).sort((a, b) => a.price - b.price);
+            const targetItem = selectedUpgradeTargetId ? ITEMS_DB[selectedUpgradeTargetId] : null;
+            document.getElementById('upg-from-icon').innerHTML = fromItem ? renderSkinModel(fromItem) : 'Не выбран'; document.getElementById('upg-from-name').textContent = fromItem ? fromItem.name : 'Выберите ниже'; document.getElementById('upg-from-price').textContent = fromItem ? formatGold(fromItem.price) : '0 G';
+            document.getElementById('upg-to-icon').innerHTML = targetItem ? renderSkinModel(targetItem) : 'Выберите цель'; document.getElementById('upg-to-name').textContent = targetItem ? targetItem.name : '—'; document.getElementById('upg-to-price').textContent = targetItem ? formatGold(targetItem.price) : '0 G';
+            const ch = (fromItem && targetItem) ? getUpgradeChance(fromItem.price, targetItem.price) : 0;
+            document.getElementById('upg-chance').textContent = ch + '%';
+            document.getElementById('upg-wheel-ring').style.background = 'conic-gradient(#10b981 0deg ' + ((ch / 100) * 360) + 'deg, #ef4444 ' + ((ch / 100) * 360) + 'deg 360deg)';
+            if (!items.length) { invGrid.innerHTML = ''; empty.classList.remove('hidden'); }
+            else { empty.classList.add('hidden'); invGrid.innerHTML = items.map((item, idx) => '<button type="button" onclick="selectUpgradeFrom(' + idx + ')" class="text-left bg-gradient-to-b ' + RARITY_STYLES[item.rarity].bg + ' border ' + (idx === selectedUpgradeFromIdx ? 'border-cyan-300 ring-2 ring-cyan-400/70' : RARITY_STYLES[item.rarity].border) + ' rounded-2xl p-2"><div class="w-full h-14 flex items-center justify-center">' + renderSkinModel(item) + '</div><div class="text-[10px] font-bold text-white truncate mt-1">' + item.name + '</div><div class="text-[10px] font-black text-amber-400">' + formatGold(item.price) + '</div></button>').join(''); }
+            tgtGrid.innerHTML = targets.map(item => '<button type="button" onclick="selectUpgradeTarget(\'' + item.id + '\')" class="text-left bg-gradient-to-b ' + RARITY_STYLES[item.rarity].bg + ' border ' + (item.id === selectedUpgradeTargetId ? 'border-emerald-300 ring-2 ring-emerald-400/70' : RARITY_STYLES[item.rarity].border) + ' rounded-2xl p-2"><div class="w-full h-14 flex items-center justify-center">' + renderSkinModel(item) + '</div><div class="text-[10px] font-bold text-white truncate mt-1">' + item.name + '</div><div class="text-[10px] font-black text-amber-400">' + formatGold(item.price) + '</div></button>').join('');
+        }
+        function runSkinUpgrade() {
+            if (isUpgrading) return;
+            const items = inventory.filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward);
+            const fromItem = selectedUpgradeFromIdx !== null ? items[selectedUpgradeFromIdx] : null, targetItem = selectedUpgradeTargetId ? ITEMS_DB[selectedUpgradeTargetId] : null;
+            if (!fromItem || !targetItem || targetItem.price <= fromItem.price) return;
+            const ch = getUpgradeChance(fromItem.price, targetItem.price), success = (Math.random() * 100) < ch;
+            isUpgrading = true; currentUpgradePointerDeg += 1440 + Math.random() * 360;
+            document.getElementById('upg-wheel-pointer').style.transition = 'transform 1.8s cubic-bezier(0.14, 0.88, 0.18, 1)';
+            document.getElementById('upg-wheel-pointer').style.transform = 'rotate(' + currentUpgradePointerDeg + 'deg)';
+            setTimeout(() => {
+                const idx = inventory.findIndex(i => i.uid === fromItem.uid); if (idx !== -1) inventory.splice(idx, 1);
+                if (success) { inventory.unshift({ ...targetItem, uid: Date.now() + Math.random() }); document.getElementById('upg-result-text').textContent = 'Успех! Получен ' + targetItem.name; playWinSound(true); }
+                else { document.getElementById('upg-result-text').textContent = 'Неудача.'; playTickSound(); }
+                selectedUpgradeFromIdx = null; saveState(); updateBalanceUI(); renderMinigameBoards(); isUpgrading = false;
+            }, 1850);
+        }
+
+        function renderCases() {
+            const free = isTokenActive();
+            document.getElementById('casesGrid').innerHTML = CASES_DB.map(c => {
+                const p1 = getCasePrice(c.price), locked = isCaseLocked(c), canTicket = canOpenCaseWithTickets(c), canAffordTicket = canTicket && tickets >= TICKET_COST;
+                const cardClass = c.isFamilyGuy ? 'bg-gradient-to-b from-blue-950 via-slate-900 to-amber-950/60 border-blue-400/80 fg-glow'
+                    : (c.isXmas ? 'bg-gradient-to-b from-sky-950 via-slate-900 to-rose-950/60 border-cyan-400/70 xmas-glow'
+                    : (c.isLimits5050 ? 'bg-gradient-to-b from-fuchsia-950 via-slate-900 to-cyan-950/70 border-fuchsia-400/75 limits-glow'
+                    : (c.isGift2027 ? 'bg-gradient-to-b from-emerald-950 via-slate-900 to-amber-950/70 border-amber-400/75 gift-glow'
+                    : 'bg-panel border-slate-700/80 hover:border-sky-400/60')));
+                const ticketRow = canTicket
+                    ? '<button type="button" onclick="quickOpenCaseWithTicket(\'' + c.id + '\')" class="mt-2 w-full py-2 rounded-xl font-black text-[11px] border ' + (canAffordTicket ? 'bg-fuchsia-500/25 border-fuchsia-300 text-fuchsia-100 hover:bg-fuchsia-500/35' : 'bg-slate-950/70 border-slate-700 text-slate-400') + '">🎟️ Открыть за ' + TICKET_COST + ' билетов (' + tickets + '/' + TICKET_COST + ')</button>'
+                    : '';
+                return '<div class="relative overflow-hidden rounded-3xl p-4 border transition hover:-translate-y-1 flex flex-col justify-between ' + cardClass + '"><div>' + (c.isFamilyGuy ? '<div class="inline-block px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase tracking-wider mb-1">COLLAB • FAMILY GUY</div>' : '') + (c.price >= TICKET_MIN_CASE_PRICE_FOR_REWARD ? '<div class="inline-block px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-300/50 text-cyan-200 text-[9px] font-black uppercase tracking-wider mb-1 ml-1">+1 🎟️</div>' : '') + '<div onclick="openCaseView(\'' + c.id + '\')" class="relative z-10 h-28 flex items-center justify-center my-1 cursor-pointer">' + renderSkinModel(c.coverItem) + '</div><div class="relative z-10 text-center mt-2"><div class="text-base sm:text-lg font-black text-white">' + c.name + '</div><div class="text-[11px] text-slate-400 mt-1 line-clamp-2 min-h-[30px]">' + c.desc + '</div></div>' + (c.unlockAt ? '<div data-lock-countdown="' + c.unlockAt + '" class="text-center text-[10px] font-mono font-black text-amber-300 mt-2">' + (locked ? ('Откроется через ' + formatCountdown(c.unlockAt - Date.now())) : 'Доступно!') + '</div>' : '') + renderXmasPromoWidget(c) + '</div><div class="relative z-10 mt-3"><div class="grid grid-cols-2 gap-2"><button type="button" onclick="quickOpenCase(\'' + c.id + '\')" class="py-2.5 rounded-xl font-black text-[11px] sm:text-xs ' + (locked ? 'bg-slate-800 text-amber-300' : 'bg-amber-400 text-slate-950') + '">' + (locked ? ('🔒 ' + (c.unlockLabel || '')) : (free ? '0 G' : formatGold(p1))) + '</button><button type="button" onclick="' + (locked ? 'openCaseView(\'' + c.id + '\')' : 'quickOpenCaseX10(\'' + c.id + '\')') + '" class="py-2.5 rounded-xl font-black text-[11px] sm:text-xs bg-cyan-400 text-slate-950">' + (locked ? 'Осмотреть' : (free ? 'x10 • 0 G' : 'x10 • ' + formatGold(p1 * 10))) + '</button></div>' + ticketRow + '</div></div>';
+            }).join('');
+        }
+        function renderCaseContentsGrid(c) {
+            document.getElementById('case-contents-grid').innerHTML = getCaseEntriesWithPromo(c).map(e => '<div class="bg-gradient-to-b ' + RARITY_STYLES[e.item.rarity].bg + ' border ' + RARITY_STYLES[e.item.rarity].border + ' rounded-2xl p-2.5 text-center"><div class="w-full h-20 flex items-center justify-center">' + renderSkinModel(e.item) + '</div><div class="text-[9px] font-black uppercase" style="color:' + RARITY_STYLES[e.item.rarity].color + '">' + RARITY_STYLES[e.item.rarity].name + '</div><div class="text-[11px] font-bold text-white truncate">' + e.item.name + '</div><div class="text-[10px] text-amber-400 font-black">' + formatGold(e.item.price) + ' • ' + e.chance + '%</div></div>').join('');
+        }
+        function refreshCurrentCasePromoUI() { if (!currentCase) return; document.getElementById('open-case-promo').innerHTML = renderXmasPromoWidget(currentCase); renderCaseContentsGrid(currentCase); renderCases(); }
+        function openCaseView(id) { currentCase = CASES_DB.find(c => c.id === id); if (!currentCase) return; document.getElementById('open-case-title').textContent = currentCase.name; document.getElementById('open-case-desc').textContent = currentCase.desc; updateBalanceUI(); refreshCurrentCasePromoUI(); buildRouletteStrip(getCaseEntriesWithPromo(currentCase), currentCase.items[0].item, 25); switchTab('case-open'); }
+        function quickOpenCase(id) { const c = CASES_DB.find(x => x.id === id); if (!c || isSpinning) return; if (isCaseLocked(c)) { openCaseView(id); return; } if (balance < getCasePrice(c.price)) { openDepositModal(); return; } openCaseView(id); setTimeout(startSpin, 80); }
+        function quickOpenCaseX10(id) { const c = CASES_DB.find(x => x.id === id); if (!c || isSpinning) return; if (isCaseLocked(c)) { openCaseView(id); return; } if (balance < getCasePrice(c.price) * 10) { openDepositModal(); return; } openCaseView(id); setTimeout(startSpinX10, 80); }
+        function quickOpenCaseWithTicket(id) { const c = CASES_DB.find(x => x.id === id); if (!c || isSpinning) return; if (!canOpenCaseWithTickets(c)) { showToast('Этот кейс нельзя открыть за билеты'); return; } if (tickets < TICKET_COST) { showToast('Нужно 20 билетов (у вас ' + tickets + ')'); return; } openCaseView(id); setTimeout(startSpinWithTicket, 80); }
+        function pickWeightedItem(entries) { let r = Math.random() * entries.reduce((s, e) => s + e.chance, 0); for (const e of entries) { if (r < e.chance) return e.item; r -= e.chance; } return entries[0].item; }
+        function buildRouletteStrip(entries, winnerItem, winnerIndex) {
+            const track = document.getElementById('roulette-track'); track.style.transition = 'none'; track.style.transform = 'translateX(0px)';
+            track.innerHTML = Array.from({ length: 48 }, (_, i) => { const item = i === winnerIndex ? winnerItem : pickWeightedItem(entries); const st = RARITY_STYLES[item.rarity]; return '<div class="roulette-item bg-gradient-to-b ' + st.bg + ' border-b-4 ' + st.border + ' rounded-xl p-2 flex flex-col items-center justify-center text-center"><div class="w-full h-20 flex items-center justify-center">' + renderSkinModel(item) + '</div><div class="text-[10px] font-bold text-white truncate">' + item.name + '</div></div>'; }).join('');
+        }
+        function setSpinButtonsDisabled(d) { isSpinning = d; const locked = currentCase ? isCaseLocked(currentCase) : false; ['spin-btn', 'spin-x10-btn'].forEach(id => { const b = document.getElementById(id); if (b) { b.disabled = d || locked; b.classList.toggle('opacity-50', d || locked); } }); const tb = document.getElementById('spin-ticket-btn'); if (tb) { const noTickets = tickets < TICKET_COST; tb.disabled = d || locked || noTickets; tb.classList.toggle('opacity-50', d || locked || noTickets); } }
+        function runSingleSpinCore(winner) {
+            const entries = getCaseEntriesWithPromo(currentCase);
+            setSpinButtonsDisabled(true); buildRouletteStrip(entries, winner, 36);
+            const track = document.getElementById('roulette-track'), targetX = Math.max(0, (36 * 154) - ((track.parentElement.clientWidth / 2) - 72));
+            const tt = setInterval(playTickSound, 130);
+            requestAnimationFrame(() => requestAnimationFrame(() => { track.style.transition = 'transform 4.4s cubic-bezier(0.12, 0.85, 0.14, 1)'; track.style.transform = 'translateX(-' + targetX + 'px)'; }));
+            setTimeout(() => {
+                clearInterval(tt); setSpinButtonsDisabled(false);
+                if (winner.id === 'xmas_token') activateFreeToken(true);
+                else if (winner.isGoldReward) { balance += winner.price; saveState(); updateBalanceUI(); playWinSound(true); showToast('LIMITS 50/50: выиграно +' + formatGold(winner.price) + '!'); }
+                else showDropModal(winner);
+            }, 4600);
+        }
+        function startSpin() {
+            if (isSpinning || !currentCase || isCaseLocked(currentCase)) return;
+            const p = getCasePrice(currentCase.price); if (balance < p) { openDepositModal(); return; }
+            balance -= p; if (currentCase.isXmas) xmasOpened += 1;
+            const gainedTickets = awardTicketsForCaseOpen(currentCase, 1);
+            saveState(); updateBalanceUI(); refreshCurrentCasePromoUI();
+            if (gainedTickets > 0) showToast('+1 🎟️ билет за открытие кейса!');
+            runSingleSpinCore(pickWeightedItem(getCaseEntriesWithPromo(currentCase)));
+        }
+        function startSpinWithTicket() {
+            if (isSpinning || !currentCase || !canOpenCaseWithTickets(currentCase)) return;
+            if (tickets < TICKET_COST) { showToast('Недостаточно билетов (нужно 20)'); return; }
+            tickets -= TICKET_COST; if (currentCase.isXmas) xmasOpened += 1;
+            saveState(); updateBalanceUI(); refreshCurrentCasePromoUI();
+            showToast('Списано 20 🎟️ билетов');
+            runSingleSpinCore(pickWeightedItem(getCaseEntriesWithPromo(currentCase)));
+        }
+        function startSpinX10() {
+            if (isSpinning || !currentCase || isCaseLocked(currentCase)) return;
+            const p = getCasePrice(currentCase.price) * 10; if (balance < p) { openDepositModal(); return; }
+            balance -= p; const drops = []; let tokenDropped = false, goldSum = 0;
+            const baseEntries = currentCase.items;
+            for (let i = 0; i < 10; i++) {
+                if (currentCase.isXmas) xmasOpened += 1;
+                const item = pickWeightedItem(baseEntries);
+                if (item.id === 'xmas_token') tokenDropped = true;
+                if (item.isGoldReward) { goldSum += item.price; balance += item.price; }
+                drops.push({ ...item, uid: Date.now() + Math.random() + i });
+            }
+            const gainedTickets = awardTicketsForCaseOpen(currentCase, 10);
+            const real = drops.filter(d => d.id !== 'nothing_drop' && !d.isGoldReward); if (real.length) inventory.unshift(...real);
+            lastX10Drops = real; pendingTokenAnimAfterX10 = tokenDropped;
+            if (tokenDropped) { tokenExpiresAt = Date.now() + TOKEN_DURATION_MS; tokenMarketClaimed = false; startTokenTimerLoop(); }
+            saveState(); updateBalanceUI(); refreshCurrentCasePromoUI(); showX10Modal(drops);
+            if (gainedTickets > 0) showToast('+' + gainedTickets + ' 🎟️ билетов за x10!');
+            if (goldSum > 0) showToast('Выиграно +' + formatGold(goldSum) + '!');
+        }
+        function showX10Modal(drops) {
+            document.getElementById('x10-title').textContent = (currentCase?.name || 'Кейс') + ' • x10';
+            document.getElementById('x10-sell-sum').textContent = formatGold(drops.filter(d => !d.isGoldReward).reduce((a, i) => a + (i.price || 0), 0));
+            document.getElementById('x10-grid').innerHTML = drops.map(item => '<div class="bg-gradient-to-b ' + RARITY_STYLES[item.rarity].bg + ' border ' + RARITY_STYLES[item.rarity].border + ' rounded-2xl p-2.5 text-center"><div class="w-full h-16 flex items-center justify-center">' + renderSkinModel(item) + '</div><div class="text-[10px] font-bold text-white truncate">' + item.name + '</div><div class="text-[10px] text-amber-400 font-black">' + formatGold(item.price) + '</div></div>').join('');
+            document.getElementById('x10-modal').classList.remove('hidden');
+        }
+        function keepX10Items() { document.getElementById('x10-modal').classList.add('hidden'); lastX10Drops = []; if (pendingTokenAnimAfterX10) { pendingTokenAnimAfterX10 = false; playTokenUnfreezeAnimation(); } }
+        function sellX10Items() { const set = new Set(lastX10Drops.map(d => d.uid)); let r = 0; inventory = inventory.filter(i => set.has(i.uid) ? (r += (i.price || 0), false) : true); balance += r; lastX10Drops = []; saveState(); updateBalanceUI(); keepX10Items(); showToast('Продано +' + formatGold(r)); }
+        function showDropModal(item) {
+            lastDroppedItem = item; const isEmpty = item.id === 'nothing_drop', st = RARITY_STYLES[item.rarity];
+            document.getElementById('drop-rarity-label').textContent = st.name; document.getElementById('drop-rarity-label').style.color = st.color;
+            document.getElementById('drop-item-name').textContent = item.name; document.getElementById('drop-icon-box').innerHTML = renderSkinModel(item);
+            document.getElementById('drop-price-label').textContent = isEmpty ? 'Ничего не выпало' : formatGold(item.price);
+            document.getElementById('drop-actions-normal').classList.toggle('hidden', isEmpty); document.getElementById('drop-close-empty-btn').classList.toggle('hidden', !isEmpty);
+            document.getElementById('drop-modal').classList.remove('hidden'); playWinSound(!isEmpty);
+        }
+        function closeEmptyDropModal() { lastDroppedItem = null; document.getElementById('drop-modal').classList.add('hidden'); }
+        function keepDroppedItem() { if (!lastDroppedItem || lastDroppedItem.id === 'nothing_drop') return; inventory.unshift({ ...lastDroppedItem, uid: Date.now() + Math.random() }); lastDroppedItem = null; saveState(); updateBalanceUI(); document.getElementById('drop-modal').classList.add('hidden'); }
+        function sellDroppedItem() { if (!lastDroppedItem || lastDroppedItem.id === 'nothing_drop') return; balance += lastDroppedItem.price; lastDroppedItem = null; saveState(); updateBalanceUI(); document.getElementById('drop-modal').classList.add('hidden'); }
+        function openWithdrawFromDrop() { if (!lastDroppedItem || lastDroppedItem.id === 'nothing_drop') return; const item = lastDroppedItem; inventory.unshift({ ...item, uid: Date.now() + Math.random() }); lastDroppedItem = null; saveState(); updateBalanceUI(); document.getElementById('drop-modal').classList.add('hidden'); openWithdrawModal(item); }
+
+        function renderInventory() {
+            const grid = document.getElementById('inventory-grid'), empty = document.getElementById('inventory-empty');
+            if (!inventory.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+            grid.innerHTML = inventory.map((item, idx) => '<div class="bg-gradient-to-b ' + RARITY_STYLES[item.rarity].bg + ' border ' + RARITY_STYLES[item.rarity].border + ' rounded-2xl p-3 flex flex-col justify-between"><div class="text-center"><div class="w-full h-20 flex items-center justify-center">' + renderSkinModel(item) + '</div><div class="text-[9px] font-black uppercase mt-1" style="color:' + RARITY_STYLES[item.rarity].color + '">' + RARITY_STYLES[item.rarity].name + '</div><div class="text-xs font-bold text-white truncate">' + item.name + '</div><div class="text-xs font-black text-amber-400 mt-1">' + formatGold(item.price) + '</div></div><div class="grid grid-cols-2 gap-1.5 mt-3"><button type="button" onclick="sellInvItem(' + idx + ')" class="py-1.5 rounded-lg bg-slate-900 text-rose-300 text-[10px] font-extrabold">Продать</button><button type="button" onclick="openWithdrawModal(inventory[' + idx + '])" class="py-1.5 rounded-lg bg-sky-500 text-slate-950 text-[10px] font-black">Вывод</button></div></div>').join('');
+        }
+        function sellInvItem(idx) { balance += inventory[idx].price; inventory.splice(idx, 1); saveState(); updateBalanceUI(); renderInventory(); }
+        function sellAllItems() { balance += inventory.reduce((s, i) => s + (i.price || 0), 0); inventory = []; saveState(); updateBalanceUI(); renderInventory(); }
+
+        function renderMarket() {
+            const tokenActive = isTokenActive(), freeAvailable = canUseTokenOnMarket();
+            const sub = document.getElementById('market-subtitle');
+            if (sub) sub.textContent = tokenActive
+                ? (freeAvailable ? 'Жетон активен: можно забрать 1 бесплатный скин (0 G).' : 'Лимит жетона исчерпан (1/1). Цены вернулись к обычным.')
+                : 'Покупайте скины за G. По жетону можно забрать только 1 бесплатный скин.';
+            document.getElementById('market-grid').innerHTML = Object.values(ITEMS_DB).filter(i => i.id !== 'xmas_token' && i.id !== 'nothing_drop' && !i.isGoldReward).map(item => {
+                const p = getSkinBuyPrice(item.price);
+                return '<div class="bg-gradient-to-b ' + RARITY_STYLES[item.rarity].bg + ' border ' + RARITY_STYLES[item.rarity].border + ' rounded-2xl p-3 flex flex-col justify-between"><div class="text-center"><div class="w-full h-20 flex items-center justify-center">' + renderSkinModel(item) + '</div><div class="text-[9px] font-black uppercase mt-1" style="color:' + RARITY_STYLES[item.rarity].color + '">' + RARITY_STYLES[item.rarity].name + '</div><div class="text-xs font-bold text-white truncate">' + item.name + '</div></div><button type="button" onclick="buyMarketItem(\'' + item.id + '\')" class="mt-3 w-full py-2 rounded-xl font-black text-xs ' + (freeAvailable ? 'bg-cyan-400 text-slate-950' : 'bg-amber-400 text-slate-950') + '">' + (freeAvailable ? '0 G (1/1)' : 'КУПИТЬ • ' + formatGold(p)) + '</button></div>';
+            }).join('');
+        }
+        function buyMarketItem(id) {
+            const item = ITEMS_DB[id]; if (!item) return;
+            const usingFreeToken = canUseTokenOnMarket(), p = getSkinBuyPrice(item.price);
+            if (!usingFreeToken && balance < p) { openDepositModal(); return; }
+            if (!usingFreeToken) balance -= p;
+            else { tokenMarketClaimed = true; updateTokenBannerText(); }
+            inventory.unshift({ ...item, uid: Date.now() + Math.random() });
+            saveState(); updateBalanceUI(); renderMarket();
+            showToast(usingFreeToken ? ('Забрано по жетону (1/1): ' + item.name) : ('Куплено: ' + item.name));
+        }
+
+        function openWithdrawModal(item) { document.getElementById('withdraw-icon').innerHTML = renderSkinModel(item); document.getElementById('withdraw-rarity').textContent = RARITY_STYLES[item.rarity].name; document.getElementById('withdraw-name').textContent = item.name; document.getElementById('withdraw-price').textContent = formatGold(item.price); document.getElementById('withdraw-modal').classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        function copyTelegram() { const t = document.createElement('textarea'); t.value = '@llizly'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); showToast('Скопировано: @llizly'); } catch (e) {} document.body.removeChild(t); }
+
+        function initApp() { loadState(); applyBackgroundTheme(); updateBalanceUI(); renderCases(); renderMarket(); renderMinigameBoards(); renderProfile(); startPremiumLoop(); startLockCountdownLoop(); if (isTokenActive()) startTokenTimerLoop(); }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp); else initApp();
+    </script>
+</body>
+</html>
